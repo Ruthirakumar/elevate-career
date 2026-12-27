@@ -1,0 +1,63 @@
+# Database migrations
+
+Elevate's database lives in Supabase (Postgres). Schema changes are plain SQL files in
+[`supabase/migrations/`](../supabase/migrations), numbered and applied **in order, once each**.
+Each has a read-only check script in [`supabase/checks/`](../supabase/checks).
+
+| # | File | What it adds | Status |
+|---|---|---|---|
+| 0001 | `0001_identity_and_roles.sql` | roles, profiles, parent/student profiles, parent–child links, audit log, RLS | Phase 3 |
+| 0002 | `0002_role_assignment_on_update.sql` | assigns student/admin roles when the server sets `app_metadata` (fixes child accounts) | Phase 3 |
+
+## How to apply a migration
+
+1. Open your project at [supabase.com/dashboard](https://supabase.com/dashboard) → **SQL Editor** → **New query**.
+2. Open the migration file in VS Code, select all (`Ctrl+A`), copy, and paste into the editor.
+3. Click **Run**. If Supabase warns about a "potentially destructive operation", that's the
+   `revoke` statements that remove default access; confirm and run.
+4. Expect **"Success. No rows returned."** The file runs inside `begin … commit`, so if anything
+   fails, nothing is applied: fix the cause and run it again.
+5. New query → paste the matching file from `supabase/checks/` → **Run**. Every row must show
+   `ok = true`.
+
+Never edit a migration that has already been applied; add a new numbered file instead.
+
+## Security model (0001)
+
+- **Roles** (`student`, `parent`, `admin`) are read from `auth.users.raw_app_meta_data`, which
+  only the server can set with the secret key. Anything a browser sends at sign-up
+  (`raw_user_meta_data`) is used for the display name only and can never grant a role.
+- **Sign-up creates a parent.** A trigger (`handle_new_user`) creates the `profiles` and
+  `parent_profiles` rows in the same transaction as the auth user.
+- **Students are created by the server** for a signed-in parent, with `app_metadata`
+  `{role: "student", username, year_group, parent_id, display_name}`. Supabase inserts the auth
+  user first and writes `app_metadata` in a follow-up update, so the 0002 trigger
+  (`handle_user_role_change`) does the conversion: it switches the profile to `student` and creates
+  `student_profiles` and the `parent_students` link in the same transaction. If anything fails,
+  the whole account creation is rolled back. The app also re-checks the link after creating a
+  child and deletes the account if it is missing.
+- **Admins are promoted by hand** (below); the trigger refuses to create one.
+- **Row Level Security** is on for every table. Browsers can read their own rows, parents can read
+  their own children, and admins can read everything. Browsers can update only `display_name`
+  (their own) and a child's `year_group`, `target_region` and `avatar_key` (their own children).
+  Roles, usernames and links can't be changed from the browser.
+- **`audit_logs`** is readable by admins and written only by server code.
+- Deleting an auth user cascades to their profile rows and links. Account closure isn't built yet;
+  when it is, it must delete the children's auth users too, or they'd be left without a parent.
+
+These rules were tested against a local Postgres (35 checks for 0001, 10 for 0002, reproducing
+Supabase's insert-then-update sequence). Phase 3's sign-in flows are also tested end to end against the real
+project (see the Phase 3 commit).
+
+## Making yourself an admin
+
+Admins can't sign up as admins. After you've created a normal parent account through the site,
+run this in the SQL Editor, replacing the email (migration 0002 syncs the profile automatically):
+
+```sql
+update auth.users
+set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}'
+where email = 'you@example.com';
+```
+
+Sign out and back in afterwards so your session picks up the new role.
