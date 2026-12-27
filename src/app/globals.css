@@ -150,7 +150,8 @@
   h2,
   h3,
   h4 {
-    @apply font-heading tracking-tight text-foreground;
+    /* Colour is inherited (body is text-foreground) so headings work on dark panels. */
+    @apply font-heading tracking-tight;
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
