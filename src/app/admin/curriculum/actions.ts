@@ -196,7 +196,7 @@ export async function deleteTopic(_prev: FormState, formData: FormData): Promise
   if (error) {
     return {
       message: error.code === "23503"
-        ? "This topic still has lessons. Delete them first, or hide the topic instead."
+        ? "This topic still has lessons or questions. Remove them first, or hide the topic instead."
         : "Couldn't delete the topic.",
     };
   }

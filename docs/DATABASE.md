@@ -9,6 +9,7 @@ Each has a read-only check script in [`supabase/checks/`](../supabase/checks).
 | 0001 | `0001_identity_and_roles.sql` | roles, profiles, parent/student profiles, parent–child links, audit log, RLS | Phase 3 |
 | 0002 | `0002_role_assignment_on_update.sql` | assigns student/admin roles when the server sets `app_metadata` (fixes child accounts) | Phase 3 |
 | 0003 | `0003_curriculum.sql` | subjects, topics, subtopics, lessons (+ seed of the four subjects and 34 spec topics) | Phase 5 |
+| 0004 | `0004_question_bank.sql` | questions, answer options, tags, review history, lifecycle rules, coverage view (+ `pg_trgm`) | Phase 6 |
 
 ## How to apply a migration
 
@@ -59,6 +60,28 @@ project (see the Phase 3 commit).
 - Deletes are blocked while children exist (a subject with topics, a topic with lessons); hide
   items instead. Deleting a topic removes its subtopics; a deleted subtopic is cleared from lessons.
 - Lessons are Markdown, rendered without raw HTML or images.
+
+## Question bank (0004)
+
+- **Lifecycle** (spec §13): `draft → ai_validated → pending_review → approved → published → archived`,
+  plus `rejected` for questions a reviewer turns down (restorable to draft). A trigger refuses any
+  other change, even a direct `UPDATE`. Rejecting needs a reason.
+- **Ready means complete.** An approved or published question must have an explanation and a valid
+  answer: exactly one correct option (2–6 options) for multiple choice and visual questions, the
+  options True/False for true-or-false, and at least one accepted answer (numbers only for numerical
+  questions) for typed answers; visual questions need a diagram. Checked at commit, so editing a live
+  question can never leave it broken.
+- **No duplicates.** Options in one question must differ, and an identical question (same type,
+  wording, options and answers, ignoring case and spacing) can't exist twice in a topic unless one
+  is rejected or archived. `find_similar_questions()` uses `pg_trgm` to flag near-duplicates.
+- **Admins only.** Students and parents can't read the question tables at all, so answers and
+  explanations never reach a browser early. Phase 8 adds a function that serves published questions
+  without their answers.
+- Writes go through `save_question()` and `set_question_status()`, which keep a question, its
+  options, tags and review history consistent in one transaction. `question_reviews` is append-only.
+- Questions are never hard-deleted after they leave draft (and a topic with questions can't be
+  deleted): archive them instead.
+- Diagrams are SVG text, shown only through an `<img>` tag, where browsers never run scripts.
 
 ## Making yourself an admin
 
