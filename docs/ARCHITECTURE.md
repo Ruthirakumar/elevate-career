@@ -249,7 +249,7 @@ sequenceDiagram
 | 4 | Student & parent dashboards | UI with clearly-labelled sample data | matches design references |
 | 5 | Subjects, topics, lessons | taxonomy tables + admin CRUD + student browsing | admin edits appear live |
 | 6 | Database & question bank | full schema, RLS, seed, bank browse/filter/search/archive | RLS tests pass for every role |
-| 7 | Claude generation & validation | generator UI, job pipeline, validators, review queue, inventory | 100-question job end-to-end, all metered |
+| 7 | Claude generation & validation | lesson generator (drafts, admin publishes), question generator UI, job pipeline, validators, review queue, inventory | 100-question job end-to-end, all metered |
 | 8 | Practice engine & marking | selection engine, quiz UI, feedback, retry-incorrect, stats roll-up | no Claude call on any student path |
 | 9 | Mock exams | builder, timed exam room, mark-for-review, results analysis | auto-marked results match expected |
 | 10 | Study planner & analytics | plans, tasks, rule-based recommendations, PDF reports | weak-topic rule creates tasks |

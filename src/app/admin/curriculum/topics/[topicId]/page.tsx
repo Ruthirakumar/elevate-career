@@ -10,8 +10,12 @@ import { requireRole } from "@/lib/auth/session";
 import { getTopic } from "@/services/curriculum";
 import { createLesson, moveLesson } from "../../actions";
 import { OrderButtons, SubtopicEditor } from "../../controls";
+import { GenerateLessonsDialog } from "../../generate-lessons";
 
 export const metadata: Metadata = { title: "Topic lessons" };
+
+// Lets the "Generate with Claude" server action finish on hosted deployments.
+export const maxDuration = 300;
 
 export default async function TopicAdminPage({ params }: PageProps<"/admin/curriculum/topics/[topicId]">) {
   await requireRole("admin");
@@ -36,12 +40,15 @@ export default async function TopicAdminPage({ params }: PageProps<"/admin/curri
         }
         description="Lessons explain the topic before practice. Only published lessons are shown to students."
         actions={
-          <form action={createLesson}>
-            <input type="hidden" name="topicId" value={topic.id} />
-            <SubmitButton pendingText="Creating…">
-              <Plus aria-hidden /> New lesson
-            </SubmitButton>
-          </form>
+          <div className="flex flex-wrap gap-2">
+            <GenerateLessonsDialog topicId={topic.id} topicName={topic.name} subtopics={topic.subtopics} />
+            <form action={createLesson}>
+              <input type="hidden" name="topicId" value={topic.id} />
+              <SubmitButton pendingText="Creating…">
+                <Plus aria-hidden /> New lesson
+              </SubmitButton>
+            </form>
+          </div>
         }
       />
 
