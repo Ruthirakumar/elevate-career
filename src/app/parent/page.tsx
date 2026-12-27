@@ -1,0 +1,113 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowRight, UserPlus } from "lucide-react";
+import { PageHeader } from "@/components/layout/app-shell";
+import { Button } from "@/components/ui/button";
+import { ProgressRing } from "@/components/dashboard/progress-ring";
+import { SampleDataBadge } from "@/components/dashboard/sample-data-badge";
+import { requireRole } from "@/lib/auth/session";
+import { subjectTheme } from "@/lib/subject-theme";
+import { getStudentDashboard } from "@/services/analytics/dashboard";
+import { listMyChildren } from "@/services/family";
+import { ChildCard } from "./child-card";
+
+export const metadata: Metadata = { title: "Parent dashboard" };
+
+export default async function ParentHome() {
+  const user = await requireRole("parent");
+  const children = await listMyChildren(user.id);
+  const dashboards = await Promise.all(children.map((c) => getStudentDashboard(c.id)));
+  const anySample = dashboards.some((d) => d.isSample);
+
+  return (
+    <>
+      <PageHeader
+        title={`Hello, ${user.displayName}`}
+        description="Follow each child's progress and see where to help next."
+        actions={
+          <Button asChild variant={children.length ? "outline" : "default"}>
+            <Link href="/parent/children">
+              <UserPlus aria-hidden /> {children.length ? "Manage children" : "Add a child"}
+            </Link>
+          </Button>
+        }
+      />
+
+      {children.length === 0 ? (
+        <div className="rounded-3xl bg-white p-8 text-center shadow-card ring-1 ring-slate-900/5 sm:p-12">
+          <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-brand-blue/10 text-brand-blue">
+            <UserPlus className="size-7" aria-hidden />
+          </span>
+          <h2 className="mt-5 text-xl font-semibold">Add your first child</h2>
+          <p className="mx-auto mt-2 max-w-md text-muted-foreground">
+            Choose a username and password for them. They&apos;ll use these to log in. No email
+            address needed.
+          </p>
+          <Button asChild size="lg" className="mt-6">
+            <Link href="/parent/children">
+              Add a child <ArrowRight aria-hidden />
+            </Link>
+          </Button>
+        </div>
+      ) : (
+        <section aria-labelledby="children-heading">
+          <h2 id="children-heading" className="mb-4 flex flex-wrap items-center gap-2 text-lg font-semibold">
+            Your children {anySample && <SampleDataBadge />}
+          </h2>
+          {anySample && (
+            <p className="-mt-2 mb-4 text-sm text-muted-foreground">
+              Progress figures are examples until your children start practising.
+            </p>
+          )}
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {children.map((c, i) => {
+              const d = dashboards[i];
+              const weakest = d.weakTopics[0];
+              return (
+                <ChildCard
+                  key={c.id}
+                  child={c}
+                  footer={
+                    <div className="w-full space-y-4">
+                      <div className="flex items-center gap-4">
+                        <div className="flex flex-col items-center gap-1">
+                          <ProgressRing value={d.overallReadiness} size={64} stroke={7} label={`${c.displayName}'s exam readiness`}>
+                            <span className="text-sm font-bold">{d.overallReadiness}%</span>
+                          </ProgressRing>
+                          <span className="text-xs text-muted-foreground" aria-hidden>
+                            Readiness
+                          </span>
+                        </div>
+                        <dl className="grid flex-1 grid-cols-2 gap-2 text-sm">
+                          <div>
+                            <dt className="text-xs text-muted-foreground">Accuracy</dt>
+                            <dd className="font-semibold">{d.averageAccuracy}%</dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-muted-foreground">This week</dt>
+                            <dd className="font-semibold">{d.minutesThisWeek} mins</dd>
+                          </div>
+                        </dl>
+                      </div>
+                      {weakest && (
+                        <p className="rounded-xl bg-warning/10 px-3 py-2 text-xs text-[#92400e]">
+                          Needs help with <strong>{weakest.topic}</strong>{" "}
+                          <span className={subjectTheme(weakest.subject).text}>({weakest.subjectName})</span>
+                        </p>
+                      )}
+                      <Button asChild className="w-full">
+                        <Link href={`/parent/child/${c.id}`}>
+                          View progress <ArrowRight aria-hidden />
+                        </Link>
+                      </Button>
+                    </div>
+                  }
+                />
+              );
+            })}
+          </div>
+        </section>
+      )}
+    </>
+  );
+}

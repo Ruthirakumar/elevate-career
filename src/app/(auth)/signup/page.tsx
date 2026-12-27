@@ -1,14 +1,26 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/layout/coming-soon";
+import Link from "next/link";
+import { SignupForm } from "./signup-form";
 
-// Phase 3 replaces this with parent sign-up and child onboarding.
 export const metadata: Metadata = { title: "Create a parent account", robots: { index: false } };
 
 export default function SignupPage() {
   return (
-    <ComingSoon
-      title="Create a parent account"
-      description="Sign-up isn't open yet. Parent accounts, with logins for each child, are being built next."
-    />
+    <div className="rounded-3xl bg-white p-6 shadow-card-hover ring-1 ring-slate-900/5 sm:p-8">
+      <h1 className="text-2xl font-bold">Create a parent account</h1>
+      <p className="mt-1 text-muted-foreground">
+        You&apos;ll add your children and set up their logins next. They don&apos;t need an email
+        address.
+      </p>
+      <div className="mt-6">
+        <SignupForm />
+      </div>
+      <p className="mt-6 text-center text-sm text-muted-foreground">
+        Already have an account?{" "}
+        <Link href="/login" className="font-semibold text-primary hover:underline">
+          Log in
+        </Link>
+      </p>
+    </div>
   );
 }

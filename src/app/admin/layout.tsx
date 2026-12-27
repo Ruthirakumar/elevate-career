@@ -1,0 +1,19 @@
+import { AppShell } from "@/components/layout/app-shell";
+import { requireRole } from "@/lib/auth/session";
+
+export const instant = false;
+
+const NAV = [
+  { label: "Overview", href: "/admin" },
+  { label: "Curriculum", href: "/admin/curriculum" },
+  { label: "Questions", href: "/admin/questions" },
+];
+
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const user = await requireRole("admin");
+  return (
+    <AppShell user={user} nav={NAV} rootHref="/admin">
+      {children}
+    </AppShell>
+  );
+}
