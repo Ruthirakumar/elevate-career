@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { homeForRole, type AppRole } from "./roles";
 
@@ -16,6 +17,10 @@ export type CurrentUser = {
  * Memoised per request, so layouts and pages can both call it.
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  // Session checks are per request (Supabase compares token expiry with the
+  // clock). Wait for the real request so Cache Components never tries to
+  // prerender this, which otherwise fails with "unstable value Date.now()".
+  await connection();
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;

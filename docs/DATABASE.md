@@ -8,6 +8,7 @@ Each has a read-only check script in [`supabase/checks/`](../supabase/checks).
 |---|---|---|---|
 | 0001 | `0001_identity_and_roles.sql` | roles, profiles, parent/student profiles, parent–child links, audit log, RLS | Phase 3 |
 | 0002 | `0002_role_assignment_on_update.sql` | assigns student/admin roles when the server sets `app_metadata` (fixes child accounts) | Phase 3 |
+| 0003 | `0003_curriculum.sql` | subjects, topics, subtopics, lessons (+ seed of the four subjects and 34 spec topics) | Phase 5 |
 
 ## How to apply a migration
 
@@ -48,6 +49,16 @@ Never edit a migration that has already been applied; add a new numbered file in
 These rules were tested against a local Postgres (35 checks for 0001, 10 for 0002, reproducing
 Supabase's insert-then-update sequence). Phase 3's sign-in flows are also tested end to end against the real
 project (see the Phase 3 commit).
+
+## Curriculum (0003)
+
+- Signed-in users read **active** subjects, topics and subtopics and **published** lessons; hiding a
+  subject hides everything under it. Admins read everything.
+- Only admins can write, enforced by RLS policies on their own session (`is_admin()`), in addition to
+  the `requireRole("admin")` check in every server action. Every change is audit-logged.
+- Deletes are blocked while children exist (a subject with topics, a topic with lessons); hide
+  items instead. Deleting a topic removes its subtopics; a deleted subtopic is cleared from lessons.
+- Lessons are Markdown, rendered without raw HTML or images.
 
 ## Making yourself an admin
 

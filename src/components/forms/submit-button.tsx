@@ -9,9 +9,13 @@ export function SubmitButton({
   pendingText,
   ...props
 }: React.ComponentProps<typeof Button> & { pendingText?: string }) {
-  const { pending } = useFormStatus();
+  const { pending: formPending, data } = useFormStatus();
+  // With several named submit buttons, only the one that was clicked shows its pending label.
+  const mine =
+    typeof props.name === "string" && props.value !== undefined ? data?.get(props.name) === String(props.value) : true;
+  const pending = formPending && mine;
   return (
-    <Button type="submit" disabled={pending || props.disabled} aria-busy={pending} {...props}>
+    <Button type="submit" {...props} disabled={formPending || props.disabled} aria-busy={pending}>
       {pending && <Loader2 className="animate-spin" aria-hidden />}
       {pending ? (pendingText ?? children) : children}
     </Button>

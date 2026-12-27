@@ -3,7 +3,10 @@ import { requireRole } from "@/lib/auth/session";
 
 export const instant = false;
 
-const NAV = [{ label: "Overview", href: "/admin" }];
+const NAV = [
+  { label: "Overview", href: "/admin" },
+  { label: "Curriculum", href: "/admin/curriculum" },
+];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await requireRole("admin");
