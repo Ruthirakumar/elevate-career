@@ -59,8 +59,8 @@ export function formatUsd(n: number) {
  * Only for the estimate shown before a job starts; real costs are logged.
  */
 const TYPICAL = {
-  question: { input: 300, output: 800 },
-  crossCheck: { input: 250, output: 350 },
+  question: { input: 300, output: 700 },
+  crossCheck: { input: 200, output: 80 },
   lesson: { input: 1500, output: 7000 },
   batchOverhead: { input: 1500, output: 0 },
 } as const;

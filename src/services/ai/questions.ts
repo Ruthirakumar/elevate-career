@@ -100,20 +100,45 @@ function buildPrompt(s: QuestionSpec): string {
 
 /* ---------- fake answers for automated tests (AI_PROVIDER=fake) ---------- */
 
+// Varied wording, so the duplicate check only flags what a test means it to.
+const FAKE_STORIES: ((a: number, b: number) => string)[] = [
+  (a, b) => `A baker makes ${a} loaves before breakfast and ${b} more after lunch. How many loaves does she make?`,
+  (a, b) => `Tom owns ${a} stickers and his sister hands him ${b}. How many stickers has Tom got now?`,
+  (a, b) => `A bus leaves with ${a} passengers; ${b} people climb aboard at the next stop. How many riders now?`,
+  (a, b) => `Our garden grows ${a} roses beside ${b} tulips. Count every flower.`,
+  (a, b) => `Priya read ${a} pages on Monday then ${b} on Tuesday. Total pages?`,
+  (a, b) => `In a bag sit ${a} red counters plus ${b} blue ones. How many counters altogether?`,
+  (a, b) => `The corner shop sold ${a} apples in the morning, ${b} in the evening. Apples sold?`,
+  (a, b) => `A train has ${a} seats in coach A and ${b} seats in coach B. Seats in all?`,
+  (a, b) => `Sam scored ${a} points, then earned a bonus worth ${b}. Final score?`,
+  (a, b) => `${a} ducks swim on a pond until ${b} extra ducks land. How many ducks are swimming?`,
+  (a, b) => `Mia saves £${a} in May and £${b} in June. Savings so far?`,
+  (a, b) => `A library shelf holds ${a} novels and ${b} atlases. Books on the shelf?`,
+  (a, b) => `Workers plant ${a} oak trees and ${b} birch trees. Trees planted?`,
+  (a, b) => `A choir has ${a} sopranos joined by ${b} altos. Singers in total?`,
+  (a, b) => `Leo walks ${a} metres to the gate, then ${b} metres onward to school. Distance walked?`,
+  (a, b) => `During a match, ${a} goals came in the first half and ${b} in the second. Goals scored?`,
+];
+
 function fakeQuestions(spec: QuestionSpec): z.infer<typeof generatedSchema> {
   const seed = Date.now() % 100000;
   const flawed = spec.notes?.includes("fake:flaws") ?? false;
+  // Skip stories already used in this topic (they arrive in spec.avoid), like a real model would.
+  const shape = (t: string) => t.replace(/£?\d+/g, "#");
+  const fresh = FAKE_STORIES.filter((f) => !spec.avoid.some((st) => shape(st).includes(shape(f(0, 0)).slice(0, 25))));
+  const stories = fresh.length >= spec.count ? fresh : FAKE_STORIES;
   return {
     questions: Array.from({ length: spec.count }, (_, i) => {
       const a = 3 + ((seed + i * 7) % 40);
       const b = 2 + ((seed + i * 3) % 9);
       const answer = a + b;
+      const story = stories[i % stories.length](a, b);
       // Question 2 of a "fake:flaws" batch is marked so the fake checker disagrees with its key.
-      const stem = `[Fake ${seed}-${i}] ${spec.topic}: what is ${a} + ${b}?${flawed && i === 1 ? " [disagree]" : ""}`;
+      const stem = `[Fake] ${story}${flawed && i === 1 ? " [disagree]" : ""}`;
       const typed = !OPTION_TYPES.has(spec.type);
       const tf = spec.type === "true_false";
       return {
-        stem: tf ? `[Fake ${seed}-${i}] ${a} + ${b} = ${answer}.` : stem,
+        stem: tf ? `[Fake] True or false? ${story} Answer: ${answer}.` : stem,
         options: typed
           ? []
           : tf

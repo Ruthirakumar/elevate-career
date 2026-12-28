@@ -172,10 +172,17 @@ export async function advanceJob(user: CurrentUser, jobId: string): Promise<Adva
   const supabase = await createClient();
   const { data: claimed, error } = await supabase.rpc("claim_generation_job", { p_job: jobId });
   if (error) return { state: "busy", job: await getJob(jobId), message: "Couldn't start the next batch." };
-  const row = (claimed as JobRow[] | null)?.[0];
-  if (!row) {
+  const bare = (claimed as JobRow[] | null)?.[0];
+  if (!bare) {
     const job = await getJob(jobId);
     return { state: job && (job.status === "queued" || job.status === "running") ? "busy" : "finished", job };
+  }
+  // The claim returns the bare row; reload it with the subject/topic names the prompts need.
+  const { data: full } = await supabase.from("generation_jobs").select(JOB_SELECT).eq("id", jobId).single();
+  const row = { ...bare, ...(full as JobRow | null) } as JobRow;
+  if (!row.topics?.name) {
+    await supabase.from("generation_jobs").update({ lease_until: null }).eq("id", jobId);
+    return { state: "busy", job: await getJob(jobId), message: "Couldn't load the job's topic. Retrying…" };
   }
 
   let outcome: BatchOutcome;

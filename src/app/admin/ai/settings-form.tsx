@@ -56,7 +56,7 @@ export function AiSettingsForm({ settings }: { settings: SettingsView }) {
       {state.message && !state.ok && <FormMessage>{state.message}</FormMessage>}
       <div className="grid gap-3 sm:grid-cols-2">
         <Toggle id="generationEnabled" label="AI generation on" hint="Off stops new jobs and pauses running ones." defaultChecked={settings.generationEnabled} />
-        <Toggle id="crossCheckEnabled" label="Independent answer check" hint="A second call answers each question without the key. Roughly 40% more cost." defaultChecked={settings.crossCheckEnabled} />
+        <Toggle id="crossCheckEnabled" label="Independent answer check" hint="A second call answers each question without the key. Adds roughly 10–20% to the cost." defaultChecked={settings.crossCheckEnabled} />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="monthlyBudgetUsd" label="Monthly budget (USD)" type="number" min={0} step="0.01" inputMode="decimal" defaultValue={settings.monthlyBudgetUsd} hint="Generation stops when this month's spend reaches it." error={e?.monthlyBudgetUsd} />

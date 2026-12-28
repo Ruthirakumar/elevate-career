@@ -40,18 +40,22 @@ export const lessonJobSchema = z.object({
 });
 export type LessonJobInput = z.infer<typeof lessonJobSchema>;
 
+/** A number from a form field; a blank field is an error, not 0. */
+const num = (message = "Enter a number.") =>
+  z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), z.coerce.number({ error: message }));
+
 export const aiSettingsSchema = z.object({
   generationEnabled: z.literal("on").optional().transform(Boolean),
   crossCheckEnabled: z.literal("on").optional().transform(Boolean),
-  monthlyBudgetUsd: z.coerce.number().min(0, "The budget can't be negative.").max(100000, "That budget is too large."),
-  maxItemsPerJob: z.coerce.number().int("Use a whole number.").min(1, "At least 1.").max(500, "At most 500."),
+  monthlyBudgetUsd: num().pipe(z.number().min(0, "The budget can't be negative.").max(100000, "That budget is too large.")),
+  maxItemsPerJob: num().pipe(z.number().int("Use a whole number.").min(1, "At least 1.").max(500, "At most 500.")),
   model: z
     .string()
     .trim()
     .regex(/^[a-z0-9.-]{3,60}$/, "Use a model ID such as claude-opus-5-6."),
-  inputUsdPerMtok: z.coerce.number().min(0).max(1000),
-  outputUsdPerMtok: z.coerce.number().min(0).max(1000),
-  cacheReadUsdPerMtok: z.coerce.number().min(0).max(1000),
-  cacheWriteUsdPerMtok: z.coerce.number().min(0).max(1000),
+  inputUsdPerMtok: num().pipe(z.number().min(0, "Can't be negative.").max(1000, "Too large.")),
+  outputUsdPerMtok: num().pipe(z.number().min(0, "Can't be negative.").max(1000, "Too large.")),
+  cacheReadUsdPerMtok: num().pipe(z.number().min(0, "Can't be negative.").max(1000, "Too large.")),
+  cacheWriteUsdPerMtok: num().pipe(z.number().min(0, "Can't be negative.").max(1000, "Too large.")),
   pricesCheckedOn: z.iso.date("Use a date like 2026-12-27."),
 });

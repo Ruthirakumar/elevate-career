@@ -150,9 +150,13 @@ export async function changeQuestionStatus(_prev: FormState, formData: FormData)
     return { message: "Couldn't read that request.", fieldErrors: parsed.success ? undefined : fieldErrorsOf(parsed.error) };
   }
   const target: QuestionStatus = andPublish ? "published" : parsed.data.to;
-  const { data: current } = await supabase.from("questions").select("status").eq("id", id.data).maybeSingle();
+  const { data: current } = await supabase.from("questions").select("status, source").eq("id", id.data).maybeSingle();
   if (!current) return { message: "That question no longer exists." };
-  const steps = pathTo(current.status as QuestionStatus, target);
+  const from = current.status as QuestionStatus;
+  // A flagged AI draft is decided from the review queue: it passes through "pending review" first.
+  const viaReview = from === "draft" && current.source === "ai" && (target === "approved" || target === "published" || target === "rejected");
+  const rest = viaReview ? pathTo("pending_review", target) : null;
+  const steps = viaReview ? (rest ? ["pending_review" as QuestionStatus, ...rest] : null) : pathTo(from, target);
   if (!steps) return { message: "That status change isn't allowed from the question's current status." };
   if (!steps.length) return { ok: true, message: DONE[target] };
 
