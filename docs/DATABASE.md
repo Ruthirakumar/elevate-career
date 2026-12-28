@@ -12,6 +12,7 @@ Each has a read-only check script in [`supabase/checks/`](../supabase/checks).
 | 0004 | `0004_question_bank.sql` | questions, answer options, tags, review history, lifecycle rules, coverage view (+ `pg_trgm`) | Phase 6 |
 | 0005 | `0005_ai_generation.sql` | AI settings (budget, model, prices), generation jobs, AI usage log | Phase 7 |
 | 0006 | `0006_practice.sql` | practice sessions, student answers, per-topic stats, marking and question-selection functions | Phase 8 |
+| 0007 | `0007_mock_exams.sql` | mock exams, their questions, sittings and answers; marking and results functions | Phase 9 |
 
 ## How to apply a migration
 
@@ -127,6 +128,25 @@ Check it with `supabase/checks/0005_verify.sql` (every row should be `ok = true`
   except through these functions. A student may start at most 60 sessions an hour.
 
 Check it with `supabase/checks/0006_verify.sql`.
+
+## Mock exams (0007)
+
+- **`mock_exams`** (title, instructions, time limit, optional year group, `draft → published →
+  archived`) and **`mock_exam_questions`** (ordered). Only approved or published questions can be
+  added, and only while the mock is a draft; a mock needs at least one question to be published.
+  The same question can be in many mocks. A mock that has been sat can't be deleted, only archived.
+- **`mock_attempts`** is one sitting: a snapshot of the paper, a deadline, and the result.
+  **`mock_answers`** holds the student's current answer and "mark for review" flag per question,
+  changeable until the paper is handed in. One open sitting per student per mock.
+- **`save_mock_answer()`** saves; **`submit_mock()`** hands in and marks (same rules as practice);
+  a sitting whose time is up is marked automatically the next time anything touches it.
+  **`get_mock_attempt()`** sends no correct answers until the paper is marked, then adds results by
+  subject and by topic (weakest first). Mock answers also count in `student_topic_stats`.
+- Students see published mocks for their year or younger (`available_mocks()`) but never the
+  question list; parents see mocks and results their child has sat; admins manage everything.
+  Students may start at most 20 sittings a day.
+
+Check it with `supabase/checks/0007_verify.sql`.
 
 ## Making yourself an admin
 
