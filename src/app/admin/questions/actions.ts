@@ -56,6 +56,24 @@ const DONE: Record<QuestionStatus, string> = {
   archived: "Question archived.",
 };
 
+/**
+ * The steps from one status to another, going through review when needed:
+ * an AI-validated question is approved via pending_review, and "publish"
+ * from review goes via approved. Null when the move isn't possible.
+ */
+function pathTo(from: QuestionStatus, to: QuestionStatus): QuestionStatus[] | null {
+  if (from === to) return [];
+  if (TRANSITIONS[from].includes(to)) return [to];
+  const via = from === "ai_validated" ? (["pending_review", "approved"] as QuestionStatus[]) : from === "pending_review" ? (["approved"] as QuestionStatus[]) : null;
+  if (!via) return null;
+  const path: QuestionStatus[] = [];
+  for (const step of via) {
+    path.push(step);
+    if (step === to) return path;
+  }
+  return to === "published" ? [...path, "published"] : null;
+}
+
 const PAYLOAD_ERROR: FormState = { message: "The form couldn't be read. Reload the page and try again." };
 
 export async function saveQuestion(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -131,7 +149,12 @@ export async function changeQuestionStatus(_prev: FormState, formData: FormData)
   if (!id.success || !parsed.success) {
     return { message: "Couldn't read that request.", fieldErrors: parsed.success ? undefined : fieldErrorsOf(parsed.error) };
   }
-  const steps: QuestionStatus[] = andPublish ? ["approved", "published"] : [parsed.data.to];
+  const target: QuestionStatus = andPublish ? "published" : parsed.data.to;
+  const { data: current } = await supabase.from("questions").select("status").eq("id", id.data).maybeSingle();
+  if (!current) return { message: "That question no longer exists." };
+  const steps = pathTo(current.status as QuestionStatus, target);
+  if (!steps) return { message: "That status change isn't allowed from the question's current status." };
+  if (!steps.length) return { ok: true, message: DONE[target] };
 
   for (const to of steps) {
     const { error } = await supabase.rpc("set_question_status", { p_id: id.data, p_to: to, p_note: parsed.data.note ?? null });
@@ -142,7 +165,7 @@ export async function changeQuestionStatus(_prev: FormState, formData: FormData)
     await writeAudit({ actorId: user.id, action: "question.status", entityType: "question", entityId: id.data, details: { to } });
   }
   refreshQuestions();
-  return { ok: true, message: DONE[steps[steps.length - 1]] };
+  return { ok: true, message: DONE[target] };
 }
 
 const BULK_TARGETS = ["pending_review", "approved", "published", "archived"] as const;
@@ -171,12 +194,20 @@ export async function bulkChangeStatus(input: { ids: string[]; to: (typeof BULK_
   const skipped: string[] = [];
   for (const row of current as { id: string; status: QuestionStatus }[]) {
     if (row.status === to) continue;
-    if (!TRANSITIONS[row.status].includes(to)) {
-      skipped.push(`${STATUS_LABEL[row.status].toLowerCase()} questions can't be ${STATUS_LABEL[to].toLowerCase()} directly`);
+    const steps = pathTo(row.status, to);
+    if (!steps) {
+      skipped.push(`${STATUS_LABEL[row.status].toLowerCase()} questions can't be ${BULK_DONE[to]}`);
       continue;
     }
-    const { error: e } = await supabase.rpc("set_question_status", { p_id: row.id, p_to: to, p_note: null });
-    if (e) skipped.push(dbMessage(e));
+    let failed: string | null = null;
+    for (const step of steps) {
+      const { error: e } = await supabase.rpc("set_question_status", { p_id: row.id, p_to: step, p_note: null });
+      if (e) {
+        failed = dbMessage(e);
+        break;
+      }
+    }
+    if (failed) skipped.push(failed);
     else changed++;
   }
 

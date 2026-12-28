@@ -10,6 +10,7 @@ Each has a read-only check script in [`supabase/checks/`](../supabase/checks).
 | 0002 | `0002_role_assignment_on_update.sql` | assigns student/admin roles when the server sets `app_metadata` (fixes child accounts) | Phase 3 |
 | 0003 | `0003_curriculum.sql` | subjects, topics, subtopics, lessons (+ seed of the four subjects and 34 spec topics) | Phase 5 |
 | 0004 | `0004_question_bank.sql` | questions, answer options, tags, review history, lifecycle rules, coverage view (+ `pg_trgm`) | Phase 6 |
+| 0005 | `0005_ai_generation.sql` | AI settings (budget, model, prices), generation jobs, AI usage log | Phase 7 |
 
 ## How to apply a migration
 
@@ -82,6 +83,26 @@ project (see the Phase 3 commit).
 - Questions are never hard-deleted after they leave draft (and a topic with questions can't be
   deleted): archive them instead.
 - Diagrams are SVG text, shown only through an `<img>` tag, where browsers never run scripts.
+
+## AI generation (0005)
+
+- **`ai_settings`** is a single row: generation on/off, monthly budget (USD), most items per job,
+  the independent answer check, the model ID and its prices per million tokens. Admins edit it on
+  **Admin → AI**. Check the prices against Anthropic's pricing page when they change; every cost
+  shown in the app is computed from them.
+- **`generation_jobs`** records every request to generate questions or lessons: who asked, what for,
+  progress counters, tokens and cost. Jobs run one batch (10 questions or 1 lesson) per server call
+  while the job page is open; `claim_generation_job()` takes a short lease so two tabs can't run the
+  same batch. Jobs are never deleted.
+- **`ai_usage_logs`** has one row per Claude call (including failures): purpose, model, tokens,
+  cost, stop reason. Only the server writes it (service role); admins can read it.
+- Generated questions are saved as `ai_validated` (every check passed) or `draft` (flagged), never
+  approved or published. `questions.validation` keeps what the checks found. An admin must review
+  and publish each one.
+- The server refuses to start a batch when generation is off or the batch could take this month's
+  spend over the budget (`ai_spend_this_month()`, callable by the service role only).
+
+Check it with `supabase/checks/0005_verify.sql` (every row should be `ok = true`).
 
 ## Making yourself an admin
 

@@ -105,3 +105,28 @@ export function checkQuestion(q: QuestionDraft): CheckResult {
 
   return { blocking, warnings };
 }
+
+const LETTERS = "ABCDEF";
+
+/**
+ * Does an independent solver's answer match the question's key?
+ * Options: the letter of the correct option. Typed: equal numbers for
+ * numerical questions, otherwise the same text as any accepted answer.
+ */
+export function answerAgrees(q: QuestionDraft, answer: string): boolean {
+  const given = normalise(answer).replace(/[.!]$/, "");
+  if (OPTION_TYPES.has(q.type)) {
+    const correct = q.options.findIndex((o) => o.isCorrect);
+    if (correct < 0) return false;
+    const letter = given.match(/^\(?([a-f])\)?(?:[.)]|$|\s)/)?.[1];
+    if (letter) return LETTERS.indexOf(letter.toUpperCase()) === correct;
+    return given === normalise(q.options[correct].body); // solver wrote the option text instead
+  }
+  const accepted = q.acceptedAnswers.map((a) => normalise(a));
+  if (q.type === "numerical") {
+    const n = Number(given.replace(/,/g, ""));
+    return Number.isFinite(n) && accepted.some((a) => Number(a) === n);
+  }
+  const loose = (t: string) => t.replace(/\s*,\s*/g, ",").replace(/["']/g, "");
+  return accepted.some((a) => loose(a) === loose(given));
+}

@@ -6,8 +6,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { writeAudit } from "@/lib/audit";
-import { generateLessons } from "@/services/ai/lessons";
-import { getTopic, slugify } from "@/services/curriculum";
+import { slugify } from "@/services/curriculum";
 import { fieldErrorsOf, type FormState } from "@/lib/validations/auth";
 
 /* Every action: admin check here + RLS (is_admin) on the admin's own session. */
@@ -263,77 +262,6 @@ export async function createLesson(formData: FormData) {
   await writeAudit({ actorId: user.id, action: "lesson.create", entityType: "lesson", entityId: data.id });
   refreshCurriculum();
   redirect(`/admin/lessons/${data.id}`);
-}
-
-const generateSchema = z.object({
-  topicId: id,
-  subtopicId: id.optional().or(z.literal("").transform(() => undefined)),
-  level: z.enum(["foundation", "intermediate", "advanced"]),
-  count: z.coerce.number().int().min(1).max(3),
-  notes: optionalText(1000),
-});
-
-/** Claude writes the lessons; they are saved as drafts for an admin to review and publish. */
-export async function generateLessonDrafts(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { user, supabase } = await adminContext();
-  const parsed = generateSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { message: "Check the options and try again." };
-  const { topicId, subtopicId, level, count, notes } = parsed.data;
-
-  const data = await getTopic({ id: topicId });
-  if (!data) return { message: "That topic no longer exists." };
-  const subtopic = data.topic.subtopics.find((s) => s.id === subtopicId);
-  if (subtopicId && !subtopic) return { message: "That subtopic no longer exists." };
-
-  const result = await generateLessons({
-    subject: data.subject.name,
-    topic: data.topic.name,
-    topicDescription: data.topic.description,
-    subtopic: subtopic?.name ?? null,
-    level,
-    count,
-    notes,
-    existingTitles: data.lessons.map((l) => l.title),
-  });
-
-  let lessonIds: string[] = [];
-  let saveFailed = false;
-  if (result.ok) {
-    const firstOrder = await nextSortOrder("lessons", ["topic_id", topicId]);
-    const { data: rows, error } = await supabase
-      .from("lessons")
-      .insert(
-        result.lessons.map((l, i) => ({
-          topic_id: topicId,
-          subtopic_id: subtopic?.id ?? null,
-          title: l.title,
-          summary: l.summary || null,
-          body_md: l.bodyMd,
-          estimated_minutes: l.estimatedMinutes,
-          status: "draft",
-          created_by: user.id,
-          sort_order: firstOrder + i,
-        })),
-      )
-      .select("id");
-    if (error) console.error("[lessons] could not save generated drafts", error.message);
-    saveFailed = Boolean(error);
-    lessonIds = (rows ?? []).map((r) => r.id as string);
-  }
-
-  // Recorded for failed runs too: they can still cost money.
-  await writeAudit({
-    actorId: user.id,
-    action: result.ok && !saveFailed ? "lesson.generate" : "lesson.generate_failed",
-    entityType: "topic",
-    entityId: topicId,
-    details: { level, requested: count, lessonIds, usage: result.usage },
-  });
-
-  if (!result.ok) return { message: result.message };
-  if (saveFailed) return { message: "Claude wrote the lessons but they couldn't be saved. Please try again." };
-  refreshCurriculum();
-  return { ok: true, message: lessonIds.length === 1 ? "1 draft lesson saved." : `${lessonIds.length} draft lessons saved.` };
 }
 
 const lessonSchema = z.object({

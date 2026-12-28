@@ -2,7 +2,6 @@
 
 import { useActionState, useState } from "react";
 import { Sparkles } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,7 +18,7 @@ import { FormMessage } from "@/components/forms/form-field";
 import { SubmitButton } from "@/components/forms/submit-button";
 import type { FormState } from "@/lib/validations/auth";
 import type { Subtopic } from "@/services/curriculum";
-import { generateLessonDrafts } from "./actions";
+import { createLessonJob } from "../ai/actions";
 
 const SELECT_CLS =
   "h-11 w-full rounded-xl border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -39,14 +38,8 @@ export function GenerateLessonsDialog({
   const set = (key: keyof typeof values) => (e: React.ChangeEvent<HTMLSelectElement | HTMLTextAreaElement>) =>
     setValues((v) => ({ ...v, [key]: e.target.value }));
 
-  const [state, action, pending] = useActionState<FormState, FormData>(async (prev, formData) => {
-    const result = await generateLessonDrafts(prev, formData);
-    if (result.ok) {
-      toast.success(result.message);
-      setOpen(false);
-    }
-    return result;
-  }, {});
+  // On success the action redirects to the job page, which runs the job.
+  const [state, action, pending] = useActionState<FormState, FormData>(createLessonJob, {});
 
   return (
     // Stay open while Claude writes, so the result or error is always seen.
@@ -60,7 +53,8 @@ export function GenerateLessonsDialog({
         <DialogHeader>
           <DialogTitle>Generate {topicName} lessons</DialogTitle>
           <DialogDescription>
-            Claude writes the lessons and saves them as drafts. Check them, then publish. Each run uses paid API credit.
+            Claude writes the lessons one at a time and saves them as drafts for you to check and publish. Each lesson uses paid
+            API credit (about $0.15) and counts towards the monthly AI budget.
           </DialogDescription>
         </DialogHeader>
         <form action={action} className="space-y-4">
@@ -107,14 +101,9 @@ export function GenerateLessonsDialog({
               placeholder="For example: focus on adding fractions with different denominators"
             />
           </div>
-          {pending && (
-            <p role="status" className="text-sm text-muted-foreground">
-              Claude is writing. This can take a few minutes, so keep this page open.
-            </p>
-          )}
           <DialogFooter>
-            <SubmitButton pendingText="Writing…">
-              <Sparkles aria-hidden /> Generate drafts
+            <SubmitButton pendingText="Starting…">
+              <Sparkles aria-hidden /> Start generating
             </SubmitButton>
           </DialogFooter>
         </form>

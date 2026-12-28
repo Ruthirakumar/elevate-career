@@ -1,17 +1,14 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { serverEnv } from "@/lib/env.server";
+import { aiProvider, type StructuredResult } from "./provider";
 
 /**
  * Drafts lessons with Claude. Admin-only and never called for students: the
- * caller saves the result as drafts, and children read the published rows.
+ * job runner saves the result as drafts, and children read published rows.
  */
 
-const MODEL = "claude-opus-5-6";
-
 export type LessonRequest = {
+  model: string;
   subject: string;
   topic: string;
   topicDescription: string | null;
@@ -23,20 +20,6 @@ export type LessonRequest = {
 };
 
 export type GeneratedLesson = { title: string; summary: string; estimatedMinutes: number; bodyMd: string };
-
-/** What the call used. Present even when the output was unusable, because it is still billed. */
-export type AiUsage = {
-  model: string;
-  inputTokens: number;
-  outputTokens: number;
-  cacheReadTokens: number;
-  cacheWriteTokens: number;
-  stopReason: string | null;
-};
-
-export type LessonResult =
-  | { ok: true; lessons: GeneratedLesson[]; usage: AiUsage }
-  | { ok: false; message: string; usage: AiUsage | null };
 
 const outputSchema = z.object({
   lessons: z.array(
@@ -96,81 +79,35 @@ function buildPrompt(r: LessonRequest): string {
     .join("\n\n");
 }
 
-export async function generateLessons(request: LessonRequest): Promise<LessonResult> {
-  const client = new Anthropic({ apiKey: serverEnv.anthropicApiKey(), maxRetries: 1 });
-
-  let message: Anthropic.Beta.BetaMessage;
-  try {
-    // Streamed so a long answer can't hit an idle HTTP timeout.
-    message = await client.beta.messages
-      .stream({
-        model: MODEL,
-        max_tokens: 64000,
-        // If a safety classifier wrongly declines, retry on the recommended model.
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-        system: SYSTEM,
-        messages: [{ role: "user", content: buildPrompt(request) }],
-        output_config: {
-          effort: "medium",
-          // Schema only: parsed below, so usage is recorded even if the output is bad.
-          format: { type: "json_schema", schema: betaZodOutputFormat(outputSchema).schema },
-        },
-      })
-      .finalMessage();
-  } catch (error) {
-    console.error("[ai] lesson generation failed", error instanceof Error ? error.message : error);
-    return { ok: false, message: messageForError(error), usage: null };
-  }
-
-  const usage: AiUsage = {
-    model: message.model,
-    inputTokens: message.usage.input_tokens,
-    outputTokens: message.usage.output_tokens,
-    cacheReadTokens: message.usage.cache_read_input_tokens ?? 0,
-    cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0,
-    stopReason: message.stop_reason,
+function fakeLessons(r: LessonRequest): z.infer<typeof outputSchema> {
+  return {
+    lessons: Array.from({ length: r.count }, (_, i) => ({
+      title: `[Fake] ${r.topic} lesson ${r.existingTitles.length + i + 1}`,
+      summary: `A practice lesson about ${r.topic}.`,
+      estimated_minutes: 10,
+      body_md: `## What you'll learn\n\n- One idea about ${r.topic}\n- Another idea\n\n## The key idea\n\n${"This is placeholder text written by the test provider. ".repeat(6)}\n\n## Remember\n\nPractise a little every day.`,
+    })),
   };
-
-  if (message.stop_reason === "refusal") {
-    return { ok: false, message: "Claude declined this request. Try rewording your instructions.", usage };
-  }
-  if (message.stop_reason === "max_tokens") {
-    return { ok: false, message: "The lessons were too long to finish. Ask for fewer at once.", usage };
-  }
-  const lessons = message.stop_reason === "end_turn" ? parseLessons(message) : null;
-  if (!lessons) return { ok: false, message: "Claude's answer wasn't usable. Please try again.", usage };
-  return { ok: true, lessons: lessons.slice(0, request.count), usage };
 }
 
-/** Lessons that fit the database limits, or null if any is unusable. */
-function parseLessons(message: Anthropic.Beta.BetaMessage): GeneratedLesson[] | null {
-  const text = message.content.findLast((b) => b.type === "text")?.text;
-  let json: unknown;
-  try {
-    json = JSON.parse(text ?? "");
-  } catch {
-    return null;
-  }
-  const parsed = outputSchema.safeParse(json);
-  if (!parsed.success || parsed.data.lessons.length === 0) return null;
+export async function generateLessons(request: LessonRequest): Promise<StructuredResult<GeneratedLesson[]>> {
+  const result = await aiProvider().structured({
+    model: request.model,
+    system: SYSTEM,
+    prompt: buildPrompt(request),
+    schema: outputSchema,
+    maxTokens: 64000,
+    effort: "medium",
+    fake: () => fakeLessons(request),
+  });
+  if (!result.ok) return result;
 
-  const lessons = parsed.data.lessons.map((l) => ({
+  const lessons = result.data.lessons.slice(0, request.count).map((l) => ({
     title: l.title.trim().slice(0, 120),
     summary: l.summary.trim().slice(0, 300),
     estimatedMinutes: Math.min(120, Math.max(1, l.estimated_minutes)),
     bodyMd: l.body_md.trim(),
   }));
-  return lessons.every((l) => l.title && l.bodyMd.length >= 200 && l.bodyMd.length <= 50000) ? lessons : null;
-}
-
-function messageForError(error: unknown): string {
-  if (error instanceof Anthropic.AuthenticationError) return "The Claude API key was rejected. Check ANTHROPIC_API_KEY.";
-  if (error instanceof Anthropic.PermissionDeniedError) return "This Claude API key isn't allowed to use this model.";
-  if (error instanceof Anthropic.RateLimitError) return "Claude is rate limited right now. Wait a minute and try again.";
-  if (error instanceof Anthropic.BadRequestError) {
-    return "Claude rejected the request. Check that your Claude Console account has credit; the server log has details.";
-  }
-  if (error instanceof Anthropic.APIConnectionError) return "Couldn't reach Claude. Check your connection and try again.";
-  return "Claude couldn't generate the lessons. Please try again.";
+  const usable = lessons.length > 0 && lessons.every((l) => l.title && l.bodyMd.length >= 200 && l.bodyMd.length <= 50000);
+  return usable ? { ok: true, data: lessons, usage: result.usage } : { ok: false, message: "Claude's lesson wasn't usable. Please try again.", usage: result.usage };
 }
