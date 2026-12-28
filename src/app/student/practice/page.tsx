@@ -9,6 +9,9 @@ import { cn } from "@/lib/utils";
 import { listAttempts, listPracticeSubjects, practiceCounts } from "@/services/quizzes";
 import { AttemptList } from "./attempt-list";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Practice" };
 
 export default async function PracticePage() {

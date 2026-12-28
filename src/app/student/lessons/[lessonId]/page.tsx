@@ -9,6 +9,9 @@ import { subjectTheme } from "@/lib/subject-theme";
 import { cn } from "@/lib/utils";
 import { getLesson } from "@/services/curriculum";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Lesson" };
 
 export default async function StudentLessonPage({ params }: PageProps<"/student/lessons/[lessonId]">) {

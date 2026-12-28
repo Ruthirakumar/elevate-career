@@ -10,6 +10,9 @@ import { getMyChild } from "@/services/family";
 import { getAttempt } from "@/services/quizzes";
 import { percent } from "@/services/quizzes/types";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Quiz result" };
 
 const when = (iso: string | null) =>

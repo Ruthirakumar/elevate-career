@@ -16,6 +16,9 @@ import { MockForm } from "../mock-form";
 import { Paper, Picker } from "./paper";
 import { StatusActions } from "./status-actions";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Mock exam" };
 
 const UUID = /^[0-9a-f-]{36}$/i;

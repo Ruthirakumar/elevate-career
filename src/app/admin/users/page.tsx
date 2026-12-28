@@ -10,6 +10,9 @@ import { requireRole } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
 import { listUsers, USERS_PAGE_SIZE } from "@/services/admin";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Users" };
 
 const ROLES: { value: AppRole | null; label: string }[] = [

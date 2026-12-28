@@ -8,6 +8,9 @@ import { getAiSettings, spendThisMonth } from "@/services/ai/usage";
 import { getTaxonomy } from "@/services/questions";
 import { GenerateForm } from "./generate-form";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Generate questions" };
 
 export default async function GeneratePage({ searchParams }: PageProps<"/admin/questions/generate">) {

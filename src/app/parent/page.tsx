@@ -12,6 +12,9 @@ import { getStudentOverview } from "@/services/analytics/dashboard";
 import { listMyChildren } from "@/services/family";
 import { ChildCard } from "./child-card";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Parent dashboard" };
 
 export default async function ParentHome() {

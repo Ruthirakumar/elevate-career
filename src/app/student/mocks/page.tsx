@@ -9,6 +9,9 @@ import { requireRole } from "@/lib/auth/session";
 import { availableMocks, listMockAttempts } from "@/services/mocks";
 import { percent } from "@/services/quizzes/types";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Mock exams" };
 
 const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" });

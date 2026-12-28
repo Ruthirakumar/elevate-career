@@ -11,6 +11,9 @@ import { listJobQuestions } from "@/services/questions";
 import { DIFFICULTY_LABEL, STATUS_BADGE, STATUS_LABEL, TYPE_LABEL, type Difficulty, type QuestionType } from "@/services/questions/types";
 import { JobRunner } from "./job-runner";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Generation job" };
 // Each batch is one server action; give it time to finish on hosted deployments.
 export const maxDuration = 300;

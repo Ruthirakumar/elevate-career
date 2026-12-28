@@ -8,6 +8,9 @@ import { getTaxonomy } from "@/services/questions";
 import type { QuestionDraft } from "@/services/questions/types";
 import { QuestionEditor } from "../question-editor";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "New question" };
 
 export default async function NewQuestionPage({ searchParams }: PageProps<"/admin/questions/new">) {

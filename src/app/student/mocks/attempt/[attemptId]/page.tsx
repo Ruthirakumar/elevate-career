@@ -4,6 +4,9 @@ import { requireRole } from "@/lib/auth/session";
 import { getMockAttempt } from "@/services/mocks";
 import { ExamPlayer } from "./exam-player";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Mock exam" };
 
 const UUID = /^[0-9a-f-]{36}$/i;

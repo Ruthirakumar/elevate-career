@@ -10,6 +10,9 @@ import { cn } from "@/lib/utils";
 import { getTopic } from "@/services/curriculum";
 import { practiceCounts } from "@/services/quizzes";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Topic" };
 
 export default async function StudentTopicPage({ params }: PageProps<"/student/subjects/[subjectSlug]/[topicSlug]">) {

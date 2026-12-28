@@ -7,6 +7,9 @@ import { requireRole } from "@/lib/auth/session";
 import { getLesson, getTopic } from "@/services/curriculum";
 import { LessonEditor } from "./lesson-editor";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Edit lesson" };
 
 export default async function LessonEditPage({ params }: PageProps<"/admin/lessons/[lessonId]">) {

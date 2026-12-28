@@ -10,6 +10,9 @@ import { getAttempt } from "@/services/quizzes";
 import { percent } from "@/services/quizzes/types";
 import { RetryButton } from "./retry-button";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Results" };
 
 const UUID = /^[0-9a-f-]{36}$/i;

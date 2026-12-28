@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import { requireRole } from "@/lib/auth/session";
 import { getMockAttempt } from "@/services/mocks";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Mock results" };
 
 const UUID = /^[0-9a-f-]{36}$/i;

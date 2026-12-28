@@ -7,6 +7,9 @@ import { createClient } from "@/lib/supabase/server";
 import type { LearningSettings } from "@/types/dashboard";
 import { LearningForm } from "./learning-form";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Settings" };
 
 async function loadLearningSettings(): Promise<LearningSettings | null> {

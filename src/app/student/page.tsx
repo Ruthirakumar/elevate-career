@@ -19,6 +19,9 @@ import { requireRole } from "@/lib/auth/session";
 import { accuracyTrend, achievements, overallProgress, subjectProgress, taskHref } from "@/lib/progress";
 import { getStudentOverview } from "@/services/analytics/dashboard";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "My learning" };
 
 const practiseHref = (topicId: string) => `/student/practice/topic/${topicId}`;

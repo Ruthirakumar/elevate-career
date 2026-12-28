@@ -8,6 +8,9 @@ import { requireRole } from "@/lib/auth/session";
 import { getMyChild } from "@/services/family";
 import { getMockAttempt } from "@/services/mocks";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Mock result" };
 
 export default async function ChildMockResultPage({ params }: PageProps<"/parent/child/[childId]/mocks/[attemptId]">) {

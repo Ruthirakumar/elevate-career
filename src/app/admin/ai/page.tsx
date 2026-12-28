@@ -12,6 +12,9 @@ import { listJobs, listUsage, monthSummary } from "@/services/ai/jobs";
 import { getAiSettings } from "@/services/ai/usage";
 import { AiSettingsForm } from "./settings-form";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "AI" };
 
 const PURPOSE: Record<string, string> = {

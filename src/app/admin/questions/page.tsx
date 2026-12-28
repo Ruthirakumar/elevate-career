@@ -18,6 +18,9 @@ import {
 } from "@/services/questions/types";
 import { QuestionList } from "./question-list";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Question bank" };
 
 const SELECT_CLS =

@@ -15,6 +15,9 @@ import { StatusPanel } from "../status-panel";
 import { ValidationPanel } from "@/components/quiz/validation-panel";
 import { RegenerateForm } from "./regenerate-form";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Edit question" };
 // Regenerate calls Claude from a server action on this page.
 export const maxDuration = 300;

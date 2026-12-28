@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button";
 import { requireRole } from "@/lib/auth/session";
 import { MockForm } from "../mock-form";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "New mock exam" };
 
 export default async function NewMockPage() {

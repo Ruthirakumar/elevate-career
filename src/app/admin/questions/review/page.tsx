@@ -8,6 +8,9 @@ import { getJob } from "@/services/ai/jobs";
 import { listReviewQueue } from "@/services/questions";
 import { ReviewQueue } from "./review-queue";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Review queue" };
 // Regenerate calls Claude from a server action on this page.
 export const maxDuration = 300;

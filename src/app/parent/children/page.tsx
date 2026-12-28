@@ -7,6 +7,9 @@ import { ChildCard } from "../child-card";
 import { AddChildForm } from "./add-child-form";
 import { ChildActions } from "./child-actions";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Children" };
 
 export default async function ChildrenPage() {

@@ -7,6 +7,9 @@ import { subjectTheme } from "@/lib/subject-theme";
 import { cn } from "@/lib/utils";
 import { listSubjects } from "@/services/curriculum";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Subjects" };
 
 export default async function StudentSubjectsPage() {

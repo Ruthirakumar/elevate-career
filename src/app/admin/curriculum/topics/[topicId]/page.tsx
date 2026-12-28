@@ -12,6 +12,9 @@ import { createLesson, moveLesson } from "../../actions";
 import { OrderButtons, SubtopicEditor } from "../../controls";
 import { GenerateLessonsDialog } from "../../generate-lessons";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Topic lessons" };
 
 // Lets the "Generate with Claude" server action finish on hosted deployments.

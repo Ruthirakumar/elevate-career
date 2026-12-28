@@ -9,6 +9,9 @@ import { requireRole } from "@/lib/auth/session";
 import { getUserDetail } from "@/services/admin";
 import { DeleteAccountDialog, SuspendButton } from "./account-actions";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Account" };
 
 const ROLE_BADGE = { parent: "info", student: "teal", admin: "purple" } as const;

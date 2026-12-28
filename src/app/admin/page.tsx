@@ -8,6 +8,9 @@ import { requireRole } from "@/lib/auth/session";
 import { getPlatformStats, listAudit } from "@/services/admin";
 import { getAiSettings, spendThisMonth } from "@/services/ai/usage";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Admin" };
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" });

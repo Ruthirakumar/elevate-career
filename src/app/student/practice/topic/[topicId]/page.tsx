@@ -10,6 +10,9 @@ import { getTopic } from "@/services/curriculum";
 import { practiceCounts } from "@/services/quizzes";
 import { SetupForm } from "./setup-form";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Start practice" };
 
 const UUID = /^[0-9a-f-]{36}$/i;

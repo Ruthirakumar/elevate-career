@@ -7,6 +7,9 @@ import { requireRole } from "@/lib/auth/session";
 import { availableMocks } from "@/services/mocks";
 import { StartForm } from "./start-form";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Mock exam" };
 
 export default async function MockInstructionsPage({ params }: PageProps<"/student/mocks/[mockId]">) {

@@ -12,6 +12,9 @@ import { getMyChild } from "@/services/family";
 import { ACTIVITY_LABEL } from "@/types/dashboard";
 import { PrintButton } from "./print-button";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Progress report" };
 
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" });

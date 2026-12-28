@@ -18,6 +18,9 @@ import { ACTIVITY_LABEL, type StudyTask } from "@/types/dashboard";
 import { CopyWeekButton, DeleteTaskButton, TaskDoneToggle } from "./task-actions";
 import { TaskDialog } from "./task-dialog";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Study planner" };
 
 const UUID = /^[0-9a-f-]{36}$/i;

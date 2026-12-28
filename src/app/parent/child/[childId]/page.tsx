@@ -22,6 +22,9 @@ import { accuracyTrend, averageMockScore, overallProgress } from "@/lib/progress
 import { getStudentOverview } from "@/services/analytics/dashboard";
 import { listMyChildren } from "@/services/family";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Child progress" };
 
 export default async function ChildProgressPage({ params }: PageProps<"/parent/child/[childId]">) {

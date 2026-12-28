@@ -9,6 +9,9 @@ import { requireRole } from "@/lib/auth/session";
 import { listMocks } from "@/services/mocks";
 import { MOCK_STATUS_BADGE, MOCK_STATUS_LABEL } from "@/services/mocks/types";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Mock exams" };
 
 export default async function MocksPage() {

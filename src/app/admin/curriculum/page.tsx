@@ -10,6 +10,9 @@ import { listSubjects } from "@/services/curriculum";
 import { moveSubject, setSubjectActive } from "./actions";
 import { DeleteButton, OrderButtons, SubjectDialog, VisibilityButton } from "./controls";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Curriculum" };
 
 export default async function CurriculumPage() {

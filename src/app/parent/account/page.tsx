@@ -7,6 +7,9 @@ import { requireRole } from "@/lib/auth/session";
 import { listMyChildren } from "@/services/family";
 import { DeleteAccountForm } from "./delete-form";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Account and privacy" };
 
 export default async function AccountPage() {

@@ -10,6 +10,9 @@ import { getSubjectWithTopics } from "@/services/curriculum";
 import { moveTopic, setTopicActive } from "../actions";
 import { DeleteButton, OrderButtons, SubtopicEditor, TopicDialog, VisibilityButton } from "../controls";
 
+// Per-user data on every request: navigating here waits for the server (see the area layout).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Subject" };
 
 export default async function SubjectAdminPage({ params }: PageProps<"/admin/curriculum/[subjectId]">) {
