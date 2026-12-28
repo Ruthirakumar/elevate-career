@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { NotConnected } from "@/components/dashboard/not-connected";
 import { ChevronRight, Clock, FileText, Plus } from "lucide-react";
 import { PageHeader } from "@/components/layout/app-shell";
 import { Badge } from "@/components/ui/badge";
@@ -24,7 +25,9 @@ export default async function MocksPage() {
           </Button>
         }
       />
-      {mocks.length === 0 ? (
+      {mocks === null ? (
+        <NotConnected what="Mock exams" migration="0007" />
+      ) : mocks.length === 0 ? (
         <div className="rounded-2xl bg-white p-8 text-center shadow-card ring-1 ring-slate-900/5">
           <FileText className="mx-auto size-8 text-muted-foreground" aria-hidden />
           <p className="mt-2 font-medium">No mock exams yet</p>

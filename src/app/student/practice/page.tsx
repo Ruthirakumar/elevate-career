@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { NotConnected } from "@/components/dashboard/not-connected";
 import { ChevronRight } from "lucide-react";
 import { PageHeader } from "@/components/layout/app-shell";
 import { requireRole } from "@/lib/auth/session";
@@ -13,6 +14,14 @@ export const metadata: Metadata = { title: "Practice" };
 export default async function PracticePage() {
   const user = await requireRole("student");
   const [subjects, counts, attempts] = await Promise.all([listPracticeSubjects(), practiceCounts(), listAttempts(user.id, 8)]);
+  if (attempts === null) {
+    return (
+      <>
+        <PageHeader title="Practice" description="Pick a topic, answer questions, and see how you did straight away." />
+        <NotConnected what="Practice" migration="0006" />
+      </>
+    );
+  }
   const anyReady = [...counts.values()].some((c) => c.total > 0);
 
   return (

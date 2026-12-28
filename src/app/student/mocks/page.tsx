@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { NotConnected } from "@/components/dashboard/not-connected";
 import { ChevronRight, Clock, FileText, ListChecks } from "lucide-react";
 import { PageHeader } from "@/components/layout/app-shell";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +16,14 @@ const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", 
 export default async function StudentMocksPage() {
   const user = await requireRole("student");
   const [mocks, history] = await Promise.all([availableMocks(), listMockAttempts(user.id, 10)]);
+  if (history === null) {
+    return (
+      <>
+        <PageHeader title="Mock exams" description="Practise under exam conditions: one sitting, a countdown, and your results at the end." />
+        <NotConnected what="Mock exams" migration="0007" />
+      </>
+    );
+  }
 
   return (
     <>

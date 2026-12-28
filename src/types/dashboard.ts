@@ -1,57 +1,131 @@
-import type { SubjectThemeKey } from "@/lib/subject-theme";
+/**
+ * Shapes the dashboards render. They come from `student_overview()` (migration
+ * 0008), which computes them from real practice, mock and planner data.
+ */
 
-/** Shapes the dashboards render. The analytics service fills these from real data in Phase 8. */
+export type StudyActivity = "practice" | "lesson" | "mock" | "revision";
+
+export const ACTIVITY_LABEL: Record<StudyActivity, string> = {
+  practice: "Practice",
+  lesson: "Lesson",
+  mock: "Mock exam",
+  revision: "Revision",
+};
+
+export type LearningSettings = {
+  weakThreshold: number;
+  weakMinAnswers: number;
+  masteryThreshold: number;
+  masteryMinAnswers: number;
+  dailyTarget: number;
+};
 
 export type SubjectProgress = {
-  key: SubjectThemeKey;
+  id: string;
   name: string;
-  /** 0–100 share of topics mastered. */
-  progress: number;
-  /** 0–100 accuracy over recent answers. */
-  accuracy: number;
-  topicsCompleted: number;
+  themeKey: string;
   topicsTotal: number;
-  nextActivity: string;
+  topicsMastered: number;
+  topicsStarted: number;
+  /** null until the student has answered something in this subject. */
+  accuracy: number | null;
+  nextTopic: { topicId: string; name: string } | null;
 };
 
 export type WeakTopic = {
-  subject: SubjectThemeKey;
-  subjectName: string;
+  topicId: string;
   topic: string;
+  subjectName: string;
+  themeKey: string;
   accuracy: number;
-  attempts: number;
+  answered: number;
+};
+
+export type Recommendation = {
+  topicId: string;
+  topic: string;
+  subjectName: string;
+  themeKey: string;
+  /** weak = below the accuracy bar; stale = not practised for two weeks; new = not started. */
+  reason: "weak" | "stale" | "new";
+  accuracy: number | null;
+};
+
+export type ActivityDay = { date: string; questions: number; minutes: number };
+
+export type PracticeSummary = {
+  id: string;
+  completedAt: string;
+  score: number;
+  maxScore: number;
+  correct: number;
+  questions: number;
+  topic: string;
+  subjectName: string;
+  themeKey: string;
+};
+
+export type MockSummaryRow = {
+  id: string;
+  submittedAt: string;
+  score: number;
+  maxScore: number;
+  correct: number;
+  questions: number;
+  title: string;
 };
 
 export type StudyTask = {
   id: string;
-  subject: SubjectThemeKey;
-  subjectName: string;
+  activity: StudyActivity;
   title: string;
-  due: string;
+  notes: string | null;
+  dueDate: string;
+  subjectName: string | null;
+  themeKey: string | null;
+  topicId: string | null;
+  topic: string | null;
+  lessonId: string | null;
+  mockExamId: string | null;
+  targetQuestions: number | null;
+  completedAt: string | null;
   progress: number;
 };
 
-export type Achievement = { id: string; label: string; kind: "star" | "trophy" | "book" | "flame" };
-
-export type MockResult = { id: string; label: string; subjectName: string; score: number; outOf: number };
-
-export type ActivityDay = { day: string; minutes: number; questions: number };
-
-export type StudentDashboard = {
-  /** True while dashboards show illustrative numbers (no practice data yet). */
-  isSample: boolean;
+export type StudentOverview = {
+  generatedAt: string;
+  /** UK date, YYYY-MM-DD. */
+  today: string;
+  /** Monday of the current UK week, YYYY-MM-DD. */
+  weekStart: string;
+  settings: LearningSettings;
+  totals: {
+    answered: number;
+    correct: number;
+    accuracy: number | null;
+    questionsThisWeek: number;
+    minutesThisWeek: number;
+    accuracyLast7: number | null;
+    accuracyPrev7: number | null;
+    practiceSessions: number;
+    mocksTaken: number;
+    tasksDone: number;
+  };
   streakDays: number;
-  dailyTarget: { done: number; goal: number };
-  overallReadiness: number;
-  questionsThisWeek: number;
-  minutesThisWeek: number;
-  averageAccuracy: number;
-  accuracyTrend: number;
-  averageMockScore: number;
+  doneToday: number;
   subjects: SubjectProgress[];
   weakTopics: WeakTopic[];
-  tasks: StudyTask[];
-  achievements: Achievement[];
-  mockResults: MockResult[];
+  recommendations: Recommendation[];
   activity: ActivityDay[];
+  practice: PracticeSummary[];
+  mocks: MockSummaryRow[];
+  tasks: StudyTask[];
+};
+
+export type Achievement = {
+  id: string;
+  label: string;
+  kind: "star" | "trophy" | "book" | "flame";
+  earned: boolean;
+  hint: string;
 };

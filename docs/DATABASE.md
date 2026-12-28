@@ -13,6 +13,7 @@ Each has a read-only check script in [`supabase/checks/`](../supabase/checks).
 | 0005 | `0005_ai_generation.sql` | AI settings (budget, model, prices), generation jobs, AI usage log | Phase 7 |
 | 0006 | `0006_practice.sql` | practice sessions, student answers, per-topic stats, marking and question-selection functions | Phase 8 |
 | 0007 | `0007_mock_exams.sql` | mock exams, their questions, sittings and answers; marking and results functions | Phase 9 |
+| 0008 | `0008_planner_analytics.sql` | study planner tasks, admin learning rules, progress analytics function | Phase 10 |
 
 ## How to apply a migration
 
@@ -147,6 +148,20 @@ Check it with `supabase/checks/0006_verify.sql`.
   Students may start at most 20 sittings a day.
 
 Check it with `supabase/checks/0007_verify.sql`.
+
+## Planner and analytics (0008)
+
+- **`learning_settings`**: one row of admin-editable rules (Admin → Settings). A topic is *weak* below `weak_threshold`% after `weak_min_answers` answers, and *mastered* at `mastery_threshold`%+ after `mastery_min_answers` answers. `daily_target` is activities per day.
+- **`study_tasks`**: a parent's plan for a child. Each task has an activity (`practice` a topic, read a `lesson`, sit a `mock`, or free-form `revision`), a due date, optional notes and, for practice, a target number of questions.
+  - Parents add, edit and delete tasks only for their own children (RLS with `is_parent_of`). Students can only tick tasks off, through `set_study_task_done(task, done)`.
+  - A trigger fills the subject from the topic or lesson, only accepts published lessons and mocks, keeps due dates within the next four months, and limits a child to 100 new tasks an hour.
+  - Progress is computed, not stored. Practice tasks count questions answered in the topic since the task was set. Mock tasks complete when the paper is handed in. Lessons and revision complete when ticked off.
+- **`student_overview(student)`**: everything the dashboards and reports show, as JSON. That covers totals, accuracy trend, this week's activity by day, streak, per-subject mastery, weak topics, recommendations, recent practice and mocks, and tasks. It uses UK dates, with weeks starting on Monday. Only the student, their parent or an admin may call it.
+- **Recommendations are rule-based.** They list weak topics first, then topics not practised for two weeks, then the next unstarted topic in each subject. Only topics with published questions for the child's year are suggested. No AI is called.
+- **`student_tasks(student, from, to)`**: the planner's week view (up to two months at a time).
+- Parents can now see **published** mock titles, so they can plan them. The question lists stay admin-only.
+
+Check it with `supabase/checks/0008_verify.sql`.
 
 ## Making yourself an admin
 

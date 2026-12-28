@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { isMissingDbObject } from "@/lib/supabase/errors";
 import type { Difficulty } from "@/services/questions/types";
 import type { Attempt, AttemptSummary, Feedback } from "./types";
 
@@ -23,7 +24,10 @@ export function practiceError(e: DbError | null | undefined, fallback = "Somethi
 export async function practiceCounts(): Promise<Map<string, { total: number; byDifficulty: Partial<Record<Difficulty, number>> }>> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("practice_question_counts");
-  if (error) throw new Error(`Couldn't load practice counts: ${error.message}`);
+  if (error) {
+    if (isMissingDbObject(error)) return new Map(); // migration 0006 not applied yet
+    throw new Error(`Couldn't load practice counts: ${error.message}`);
+  }
   const m = new Map<string, { total: number; byDifficulty: Partial<Record<Difficulty, number>> }>();
   for (const r of (data ?? []) as { topic_id: string; difficulty: Difficulty; available: number }[]) {
     const e = m.get(r.topic_id) ?? { total: 0, byDifficulty: {} };
@@ -102,7 +106,8 @@ type AttemptRow = {
 };
 
 /** A student's recent sessions. RLS limits this to the student, their parent, or an admin. */
-export async function listAttempts(studentId: string, limit = 10): Promise<AttemptSummary[]> {
+/** Null when migration 0006 isn't applied yet. */
+export async function listAttempts(studentId: string, limit = 10): Promise<AttemptSummary[] | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("quiz_attempts")
@@ -111,7 +116,10 @@ export async function listAttempts(studentId: string, limit = 10): Promise<Attem
     .order("started_at", { ascending: false })
     .limit(limit)
     .overrideTypes<AttemptRow[], { merge: false }>();
-  if (error) throw new Error(`Couldn't load practice history: ${error.message}`);
+  if (error) {
+    if (isMissingDbObject(error)) return null;
+    throw new Error(`Couldn't load practice history: ${error.message}`);
+  }
   return (data ?? []).map((r) => ({
     id: r.id,
     subjectName: r.subjects?.name ?? "",

@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, UserPlus } from "lucide-react";
+import { ArrowRight, CalendarDays, UserPlus } from "lucide-react";
 import { PageHeader } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
 import { ProgressRing } from "@/components/dashboard/progress-ring";
-import { SampleDataBadge } from "@/components/dashboard/sample-data-badge";
+import { NotConnected } from "@/components/dashboard/not-connected";
 import { requireRole } from "@/lib/auth/session";
 import { subjectTheme } from "@/lib/subject-theme";
-import { getStudentDashboard } from "@/services/analytics/dashboard";
+import { overallProgress } from "@/lib/progress";
+import { getStudentOverview } from "@/services/analytics/dashboard";
 import { listMyChildren } from "@/services/family";
 import { ChildCard } from "./child-card";
 
@@ -16,8 +17,8 @@ export const metadata: Metadata = { title: "Parent dashboard" };
 export default async function ParentHome() {
   const user = await requireRole("parent");
   const children = await listMyChildren(user.id);
-  const dashboards = await Promise.all(children.map((c) => getStudentDashboard(c.id)));
-  const anySample = dashboards.some((d) => d.isSample);
+  const overviews = await Promise.all(children.map((c) => getStudentOverview(c.id)));
+  const connected = overviews.every((o) => o !== null);
 
   return (
     <>
@@ -52,54 +53,74 @@ export default async function ParentHome() {
       ) : (
         <section aria-labelledby="children-heading">
           <h2 id="children-heading" className="mb-4 flex flex-wrap items-center gap-2 text-lg font-semibold">
-            Your children {anySample && <SampleDataBadge />}
+            Your children
           </h2>
-          {anySample && (
-            <p className="-mt-2 mb-4 text-sm text-muted-foreground">
-              Progress figures are examples until your children start practising.
-            </p>
-          )}
+          {!connected && <div className="mb-4"><NotConnected what="Progress tracking" /></div>}
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {children.map((c, i) => {
-              const d = dashboards[i];
-              const weakest = d.weakTopics[0];
+              const o = overviews[i];
+              const progress = o ? overallProgress(o) : 0;
+              const weakest = o?.weakTopics[0];
+              const dueToday = o?.tasks.filter((t) => !t.completedAt && t.dueDate <= o.today).length ?? 0;
               return (
                 <ChildCard
                   key={c.id}
                   child={c}
                   footer={
                     <div className="w-full space-y-4">
-                      <div className="flex items-center gap-4">
-                        <div className="flex flex-col items-center gap-1">
-                          <ProgressRing value={d.overallReadiness} size={64} stroke={7} label={`${c.displayName}'s exam readiness`}>
-                            <span className="text-sm font-bold">{d.overallReadiness}%</span>
-                          </ProgressRing>
-                          <span className="text-xs text-muted-foreground" aria-hidden>
-                            Readiness
-                          </span>
+                      {o && (
+                        <div className="flex items-center gap-4">
+                          <div className="flex flex-col items-center gap-1">
+                            <ProgressRing value={progress} size={64} stroke={7} label={`${c.displayName}'s topics mastered`}>
+                              <span className="text-sm font-bold">{progress}%</span>
+                            </ProgressRing>
+                            <span className="text-xs text-muted-foreground" aria-hidden>
+                              Mastered
+                            </span>
+                          </div>
+                          <dl className="grid flex-1 grid-cols-2 gap-2 text-sm">
+                            <div>
+                              <dt className="text-xs text-muted-foreground">Accuracy</dt>
+                              <dd className="font-semibold">{o.totals.accuracy == null ? "—" : `${o.totals.accuracy}%`}</dd>
+                            </div>
+                            <div>
+                              <dt className="text-xs text-muted-foreground">This week</dt>
+                              <dd className="font-semibold">{o.totals.minutesThisWeek} mins</dd>
+                            </div>
+                            <div>
+                              <dt className="text-xs text-muted-foreground">Streak</dt>
+                              <dd className="font-semibold">{o.streakDays} {o.streakDays === 1 ? "day" : "days"}</dd>
+                            </div>
+                            <div>
+                              <dt className="text-xs text-muted-foreground">Tasks due</dt>
+                              <dd className="font-semibold">{dueToday}</dd>
+                            </div>
+                          </dl>
                         </div>
-                        <dl className="grid flex-1 grid-cols-2 gap-2 text-sm">
-                          <div>
-                            <dt className="text-xs text-muted-foreground">Accuracy</dt>
-                            <dd className="font-semibold">{d.averageAccuracy}%</dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-muted-foreground">This week</dt>
-                            <dd className="font-semibold">{d.minutesThisWeek} mins</dd>
-                          </div>
-                        </dl>
-                      </div>
+                      )}
+                      {o && o.totals.answered === 0 && (
+                        <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
+                          {c.displayName} hasn&apos;t practised yet. Set a first task in the planner.
+                        </p>
+                      )}
                       {weakest && (
                         <p className="rounded-xl bg-warning/10 px-3 py-2 text-xs text-[#92400e]">
                           Needs help with <strong>{weakest.topic}</strong>{" "}
-                          <span className={subjectTheme(weakest.subject).text}>({weakest.subjectName})</span>
+                          <span className={subjectTheme(weakest.themeKey).text}>({weakest.subjectName})</span>
                         </p>
                       )}
-                      <Button asChild className="w-full">
-                        <Link href={`/parent/child/${c.id}`}>
-                          View progress <ArrowRight aria-hidden />
-                        </Link>
-                      </Button>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button asChild variant="outline">
+                          <Link href={`/parent/child/${c.id}/planner`}>
+                            <CalendarDays aria-hidden /> Planner
+                          </Link>
+                        </Button>
+                        <Button asChild>
+                          <Link href={`/parent/child/${c.id}`}>
+                            Progress <ArrowRight aria-hidden />
+                          </Link>
+                        </Button>
+                      </div>
                     </div>
                   }
                 />

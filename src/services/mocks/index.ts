@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { isMissingDbObject } from "@/lib/supabase/errors";
 import { practiceError } from "@/services/quizzes";
 import type { Difficulty, QuestionStatus, QuestionType } from "@/services/questions/types";
 import type {
@@ -13,14 +14,18 @@ type MockRow = {
   updated_at: string; mock_exam_questions: { count: number }[]; mock_attempts: { count: number }[];
 };
 
-export async function listMocks(): Promise<MockSummary[]> {
+/** Null when migration 0007 isn't applied yet. */
+export async function listMocks(): Promise<MockSummary[] | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("mock_exams")
     .select("id, title, instructions, status, time_limit_minutes, year_group, updated_at, mock_exam_questions(count), mock_attempts(count)")
     .order("updated_at", { ascending: false })
     .overrideTypes<MockRow[], { merge: false }>();
-  if (error) throw new Error(`Couldn't load mock exams: ${error.message}`);
+  if (error) {
+    if (isMissingDbObject(error)) return null;
+    throw new Error(`Couldn't load mock exams: ${error.message}`);
+  }
   return (data ?? []).map((r) => ({
     id: r.id, title: r.title, status: r.status, timeLimitMinutes: r.time_limit_minutes, yearGroup: r.year_group,
     questionCount: r.mock_exam_questions?.[0]?.count ?? 0, sittings: r.mock_attempts?.[0]?.count ?? 0, updatedAt: r.updated_at,
@@ -94,7 +99,10 @@ type AvailableRow = {
 export async function availableMocks(): Promise<AvailableMock[]> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("available_mocks");
-  if (error) throw new Error(`Couldn't load mock exams: ${error.message}`);
+  if (error) {
+    if (isMissingDbObject(error)) return [];
+    throw new Error(`Couldn't load mock exams: ${error.message}`);
+  }
   return ((data ?? []) as AvailableRow[]).filter((r) => r.question_count > 0).map((r) => ({
     id: r.id, title: r.title, instructions: r.instructions, timeLimitMinutes: r.time_limit_minutes, questionCount: r.question_count,
     subjects: (r.subjects ?? []).sort(), openAttemptId: r.open_attempt, lastAttemptId: r.last_attempt, lastScore: r.last_score,
@@ -141,7 +149,7 @@ type SittingRow = {
   score: number | null; max_score: number; started_at: string; submitted_at: string | null; mock_exams: { title: string } | null;
 };
 
-export async function listMockAttempts(studentId: string, limit = 10): Promise<MockAttemptSummary[]> {
+export async function listMockAttempts(studentId: string, limit = 10): Promise<MockAttemptSummary[] | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("mock_attempts")
@@ -150,7 +158,10 @@ export async function listMockAttempts(studentId: string, limit = 10): Promise<M
     .order("started_at", { ascending: false })
     .limit(limit)
     .overrideTypes<SittingRow[], { merge: false }>();
-  if (error) throw new Error(`Couldn't load mock history: ${error.message}`);
+  if (error) {
+    if (isMissingDbObject(error)) return null;
+    throw new Error(`Couldn't load mock history: ${error.message}`);
+  }
   return (data ?? []).map((r) => ({
     id: r.id, mockExamId: r.mock_exam_id, title: r.mock_exams?.title ?? "Mock exam", status: r.status, questionCount: r.question_count,
     correctCount: r.correct_count, score: r.score, maxScore: r.max_score, startedAt: r.started_at, submittedAt: r.submitted_at,

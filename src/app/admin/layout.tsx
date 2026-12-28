@@ -9,6 +9,7 @@ const NAV = [
   { label: "Questions", href: "/admin/questions" },
   { label: "Mocks", href: "/admin/mocks" },
   { label: "AI", href: "/admin/ai" },
+  { label: "Settings", href: "/admin/settings" },
 ];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {

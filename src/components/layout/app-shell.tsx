@@ -19,7 +19,7 @@ export function AppShell({
 }) {
   return (
     <div className="flex flex-1 flex-col">
-      <header className="sticky top-0 z-40 border-b border-slate-900/5 bg-background/85 backdrop-blur-md">
+      <header className="sticky top-0 z-40 print:hidden border-b border-slate-900/5 bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link href={rootHref} aria-label="Elevate home" className="rounded-lg">
             <Logo size="sm" />
@@ -33,7 +33,7 @@ export function AppShell({
           <AppNav items={nav} rootHref={rootHref} />
         </div>
       </header>
-      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 print:max-w-none print:p-0">
         {children}
       </main>
     </div>
