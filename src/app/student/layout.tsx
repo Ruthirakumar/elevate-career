@@ -6,6 +6,7 @@ export const instant = false;
 const NAV = [
   { label: "Home", href: "/student" },
   { label: "Subjects", href: "/student/subjects" },
+  { label: "Practice", href: "/student/practice" },
 ];
 
 export default async function StudentLayout({ children }: { children: React.ReactNode }) {

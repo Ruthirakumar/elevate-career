@@ -11,6 +11,7 @@ Each has a read-only check script in [`supabase/checks/`](../supabase/checks).
 | 0003 | `0003_curriculum.sql` | subjects, topics, subtopics, lessons (+ seed of the four subjects and 34 spec topics) | Phase 5 |
 | 0004 | `0004_question_bank.sql` | questions, answer options, tags, review history, lifecycle rules, coverage view (+ `pg_trgm`) | Phase 6 |
 | 0005 | `0005_ai_generation.sql` | AI settings (budget, model, prices), generation jobs, AI usage log | Phase 7 |
+| 0006 | `0006_practice.sql` | practice sessions, student answers, per-topic stats, marking and question-selection functions | Phase 8 |
 
 ## How to apply a migration
 
@@ -103,6 +104,29 @@ project (see the Phase 3 commit).
   spend over the budget (`ai_spend_this_month()`, callable by the service role only).
 
 Check it with `supabase/checks/0005_verify.sql` (every row should be `ok = true`).
+
+## Practice (0006)
+
+- **`quiz_attempts`** is one practice session: the student, topic, optional difficulty and
+  subtopic, optional time limit, the chosen question ids in order, and running totals.
+  **`student_answers`** has one row per answered question, with the mark. Questions are shared,
+  never copied (spec §5C).
+- **`student_topic_stats`** keeps answered/correct totals per student and topic for dashboards and
+  recommendations.
+- **Students still can't read `questions` or `answer_options`.** They get questions only through
+  `get_attempt()`, which sends no correct answer or explanation until the question is answered (or
+  the session is finished). Multiple-choice options are shuffled per session.
+- **Marking is done by the database** in `submit_answer()`: option questions by the chosen option,
+  numerical answers as numbers (`1,200` = `1200`), text and sequences ignoring case, spacing and a
+  final full stop. An answer can't be changed once marked.
+- **Question selection** (`start_practice()`): published questions in the topic (and subtopic,
+  difficulty), for the student's year or younger, least recently seen first, then random.
+- Timed sessions refuse answers 15 seconds after the time limit and close themselves.
+- `start_retry()` starts a new session with the questions a student got wrong or skipped.
+- Students, their parents and admins can read attempts, answers and stats; nobody writes them
+  except through these functions. A student may start at most 60 sessions an hour.
+
+Check it with `supabase/checks/0006_verify.sql`.
 
 ## Making yourself an admin
 
