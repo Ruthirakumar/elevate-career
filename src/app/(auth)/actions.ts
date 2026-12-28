@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { checkLimits, clientIp, LIMITS, limitKey, resetLimit } from "@/lib/rate-limit";
 import { childEmail, homeForRole } from "@/lib/auth/roles";
 import {
   childLogInSchema,
@@ -14,7 +15,14 @@ import {
 
 const GENERIC_LOGIN_ERROR = "That doesn't match our records. Check the details and try again.";
 
+/**
+ * Where email links point. Uses SITE_URL when set (recommended in production),
+ * so links never depend on request headers. Supabase also only redirects to
+ * URLs on its allow list.
+ */
 async function siteOrigin() {
+  const configured = process.env.SITE_URL?.replace(/\/+$/, "");
+  if (configured) return configured;
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
@@ -29,6 +37,10 @@ export async function signUpParent(_prev: FormState, formData: FormData): Promis
   }
 
   const { displayName, email, password } = parsed.data;
+  const ip = await clientIp();
+  if (!(await checkLimits([{ key: limitKey("signup:ip", ip), ...LIMITS.signupIp }], true))) {
+    return { message: "Too many sign-ups from this connection. Please try again in an hour.", values: { displayName, email } };
+  }
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email,
@@ -78,12 +90,22 @@ export async function logIn(_prev: FormState, formData: FormData): Promise<FormS
     email = parsed.data.email;
   }
 
+  const values: Record<string, string> = mode === "child" ? { username: raw.username } : { email: raw.email };
+  // Limits per account and per visitor. Only failures count, so a family
+  // sharing a connection isn't locked out by successful log-ins.
+  const rules = [
+    { key: limitKey("login:acct", email), ...LIMITS.loginAccount },
+    { key: limitKey("login:ip", await clientIp()), ...LIMITS.loginIp },
+  ];
+  if (!(await checkLimits(rules, false))) {
+    return { message: "Too many attempts. Please wait 15 minutes and try again.", values };
+  }
+
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password: raw.password });
 
   if (error || !data.user) {
-    const values: Record<string, string> =
-      mode === "child" ? { username: raw.username } : { email: raw.email };
+    if (error?.code !== "email_not_confirmed") await checkLimits(rules, true);
     if (error?.code === "email_not_confirmed") {
       return { message: "Please confirm your email first. Check your inbox for the link we sent.", values };
     }
@@ -92,6 +114,8 @@ export async function logIn(_prev: FormState, formData: FormData): Promise<FormS
     }
     return { message: GENERIC_LOGIN_ERROR, values };
   }
+
+  await resetLimit(rules[0].key).catch(() => {});
 
   const { data: profile } = await supabase
     .from("profiles")

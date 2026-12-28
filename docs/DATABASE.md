@@ -14,6 +14,7 @@ Each has a read-only check script in [`supabase/checks/`](../supabase/checks).
 | 0006 | `0006_practice.sql` | practice sessions, student answers, per-topic stats, marking and question-selection functions | Phase 8 |
 | 0007 | `0007_mock_exams.sql` | mock exams, their questions, sittings and answers; marking and results functions | Phase 9 |
 | 0008 | `0008_planner_analytics.sql` | study planner tasks, admin learning rules, progress analytics function | Phase 10 |
+| 0009 | `0009_rate_limits.sql` | hashed rate-limit counters for log-in, sign-up and child creation (server-only) | Phase 12 |
 
 ## How to apply a migration
 
@@ -162,6 +163,17 @@ Check it with `supabase/checks/0007_verify.sql`.
 - Parents can now see **published** mock titles, so they can plan them. The question lists stay admin-only.
 
 Check it with `supabase/checks/0008_verify.sql`.
+
+## Rate limits (0009)
+
+- **`rate_limits`** holds counters keyed by an HMAC-SHA-256 hash, so no email, username or IP address is stored. Browsers have no access to it. Only the server (service role) calls `rate_limit()` and `rate_limit_reset()`.
+- Limits (in `src/lib/rate-limit.ts`):
+  - failed log-ins: 10 per account and 50 per visitor IP in 15 minutes
+  - parent sign-ups: 5 per IP an hour
+  - child accounts: 20 per parent a day
+- If the migration isn't applied, the app allows attempts and logs a warning, so sign-in keeps working.
+
+Check it with `supabase/checks/0009_verify.sql`.
 
 ## Making yourself an admin
 

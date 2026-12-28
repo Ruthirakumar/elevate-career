@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import {
   ArrowRight,
   Bell,
@@ -81,6 +82,8 @@ function Section({ id, title, description, children }: { id: string; title: stri
 }
 
 export default function DesignSystemPage() {
+  // A development showcase with example data: hidden in production unless asked for.
+  if (process.env.NODE_ENV === "production" && process.env.ELEVATE_SHOW_DESIGN_SYSTEM !== "1") notFound();
   return (
     <div className="bg-hero-glow">
       <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur">

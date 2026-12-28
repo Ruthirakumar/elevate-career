@@ -11,6 +11,8 @@ Restart `npm run dev` after any change. In production, set the same variables in
 | `ANTHROPIC_API_KEY` | **Never** | https://platform.claude.com/settings/keys | `src/services/ai/*` only |
 | `AI_PROVIDER` | No | Leave unset. `fake` makes the app return made-up questions instead of calling Claude | Automated tests only |
 | `ELEVATE_ALLOW_FAKE_AI` | No | Must be `1` for `AI_PROVIDER=fake` to work, so the fake can't be switched on by accident | Automated tests only |
+| `SITE_URL` | No | Your public address, e.g. `https://elevate.example.com` (no trailing slash). Recommended in production | Links in sign-up confirmation emails |
+| `ELEVATE_SHOW_DESIGN_SYSTEM` | No | Leave unset. `1` shows the `/design-system` showcase in production | Development only |
 
 ## Rules
 
