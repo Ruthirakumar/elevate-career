@@ -8,14 +8,16 @@ import { requireRole } from "@/lib/auth/session";
 import { subjectTheme } from "@/lib/subject-theme";
 import { cn } from "@/lib/utils";
 import { getTopic } from "@/services/curriculum";
+import { practiceCounts } from "@/services/quizzes";
 
 export const metadata: Metadata = { title: "Topic" };
 
 export default async function StudentTopicPage({ params }: PageProps<"/student/subjects/[subjectSlug]/[topicSlug]">) {
   await requireRole("student");
   const { subjectSlug, topicSlug } = await params;
-  const data = await getTopic({ subjectSlug, topicSlug });
+  const [data, counts] = await Promise.all([getTopic({ subjectSlug, topicSlug }), practiceCounts()]);
   if (!data) notFound();
+  const available = counts.get(data.topic.id)?.total ?? 0;
   const { subject, topic, lessons } = data;
   const theme = subjectTheme(subject.themeKey);
   const subtopicName = new Map(topic.subtopics.map((s) => [s.id, s.name]));
@@ -65,13 +67,21 @@ export default async function StudentTopicPage({ params }: PageProps<"/student/s
         )}
       </section>
 
-      <section className="mt-8 flex items-center gap-4 rounded-2xl border border-dashed border-slate-300 p-5">
+      <section className="mt-8 flex flex-col gap-4 rounded-2xl bg-white p-5 shadow-card ring-1 ring-slate-900/5 sm:flex-row sm:items-center">
         <PenLine className="size-6 shrink-0 text-brand-purple" aria-hidden />
         <div className="flex-1">
           <p className="font-medium">Practice questions</p>
-          <p className="text-sm text-muted-foreground">Quizzes for this topic open soon.</p>
+          <p className="text-sm text-muted-foreground">
+            {available > 0 ? `${available} questions ready. Answer them and see how you did straight away.` : "Questions for this topic are coming soon."}
+          </p>
         </div>
-        <Badge variant="warning">Coming soon</Badge>
+        {available > 0 ? (
+          <Button asChild className="w-full sm:w-auto">
+            <Link href={`/student/practice/topic/${topic.id}`}>Start practice</Link>
+          </Button>
+        ) : (
+          <Badge variant="warning" className="self-start sm:self-auto">Coming soon</Badge>
+        )}
       </section>
     </>
   );

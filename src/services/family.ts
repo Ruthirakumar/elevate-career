@@ -45,3 +45,9 @@ export async function listMyChildren(parentId: string): Promise<Child[]> {
       createdAt: c.created_at,
     }));
 }
+
+/** One of the signed-in parent's children, or null (not theirs / not found). */
+export async function getMyChild(parentId: string, childId: string): Promise<Child | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(childId)) return null;
+  return (await listMyChildren(parentId)).find((c) => c.id === childId) ?? null;
+}

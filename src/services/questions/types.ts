@@ -166,6 +166,8 @@ export type QuestionDetail = QuestionDraft & {
   createdAt: string;
   updatedAt: string;
   publishedAt: string | null;
+  generationJobId: string | null;
+  validation: QuestionValidation | null;
   reviews: QuestionReview[];
 };
 
@@ -188,3 +190,14 @@ export type Taxonomy = {
   name: string;
   topics: { id: string; name: string; subtopics: { id: string; name: string }[] }[];
 }[];
+
+/** Automated check results stored on a question (questions.validation). */
+export type QuestionValidation = {
+  checkedAt: string;
+  /** Reasons the question was saved as a draft instead of "AI validated". */
+  flags: { code: string; message: string }[];
+  /** Worth a look, but not failures. */
+  warnings: { code: string; message: string }[];
+  crossCheck: { answer: string; agrees: boolean; confidence: string; ambiguous: boolean; issue: string } | null;
+  similar: { id: string; stem: string; similarity: number }[];
+};

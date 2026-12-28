@@ -22,7 +22,8 @@ export function StatusPanel({ id, status, blockingCount }: { id: string; status:
     return result;
   }, {});
 
-  const targets = TRANSITIONS[status];
+  // AI-validated questions can be approved straight away; the server records the review step.
+  const targets: QuestionStatus[] = status === "ai_validated" ? ["approved", ...TRANSITIONS.ai_validated] : TRANSITIONS[status];
   const needsComplete = (to: QuestionStatus) => to === "approved" || to === "published";
 
   return (
@@ -42,7 +43,7 @@ export function StatusPanel({ id, status, blockingCount }: { id: string; status:
         </div>
         {state.message && !state.ok && <FormMessage>{state.message}</FormMessage>}
         <div className="flex flex-wrap gap-2">
-          {status === "pending_review" && (
+          {(status === "pending_review" || status === "ai_validated") && (
             <SubmitButton name="to" value="approve_publish" pendingText="Publishing…" disabled={blockingCount > 0}>
               Approve and publish
             </SubmitButton>
@@ -52,7 +53,7 @@ export function StatusPanel({ id, status, blockingCount }: { id: string; status:
               key={to}
               name="to"
               value={to}
-              variant={to === "rejected" ? "destructive" : PRIMARY.includes(to) && status !== "pending_review" ? "default" : "outline"}
+              variant={to === "rejected" ? "destructive" : PRIMARY.includes(to) && status !== "pending_review" && status !== "ai_validated" ? "default" : "outline"}
               pendingText="Saving…"
               disabled={needsComplete(to) && blockingCount > 0}
             >

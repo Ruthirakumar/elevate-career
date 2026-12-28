@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CircleCheck, CopyCheck, History, Sparkles } from "lucide-react";
+import { ArrowLeft, CircleCheck, CopyCheck, History, ShieldCheck, Sparkles } from "lucide-react";
 import { PageHeader } from "@/components/layout/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,8 +12,14 @@ import { checkQuestion } from "@/services/questions/checks";
 import { STATUS_BADGE, STATUS_LABEL, type QuestionReview } from "@/services/questions/types";
 import { QuestionEditor } from "../question-editor";
 import { StatusPanel } from "../status-panel";
+import { ValidationPanel } from "@/components/quiz/validation-panel";
+import { RegenerateForm } from "./regenerate-form";
 
 export const metadata: Metadata = { title: "Edit question" };
+// Regenerate calls Claude from a server action on this page.
+export const maxDuration = 300;
+
+const NO_REGENERATE = new Set(["approved", "published", "archived"]);
 
 const ACTION_LABEL: Record<string, string> = {
   create: "Created",
@@ -126,6 +132,31 @@ export default async function QuestionPage({ params, searchParams }: PageProps<"
           )}
         </section>
       </div>
+
+      {question.source === "ai" && (question.validation || !NO_REGENERATE.has(question.status)) && (
+        <section aria-labelledby="checks-heading" className="mb-6 grid gap-5 rounded-2xl bg-white p-5 shadow-card ring-1 ring-slate-900/5 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+          <div className="min-w-0">
+            <h2 id="checks-heading" className="mb-3 flex items-center gap-2 font-semibold">
+              <ShieldCheck className="size-4 text-muted-foreground" aria-hidden /> Automatic checks
+            </h2>
+            {question.validation ? (
+              <ValidationPanel validation={question.validation} />
+            ) : (
+              <p className="text-sm text-muted-foreground">No checks recorded for this question.</p>
+            )}
+            {question.generationJobId && (
+              <Link href={`/admin/ai/jobs/${question.generationJobId}`} className="mt-3 inline-block text-sm text-primary underline-offset-2 hover:underline">
+                View the generation job
+              </Link>
+            )}
+          </div>
+          {!NO_REGENERATE.has(question.status) && (
+            <div className="min-w-0 md:border-l md:pl-5">
+              <RegenerateForm id={question.id} />
+            </div>
+          )}
+        </section>
+      )}
 
       <QuestionEditor key={question.updatedAt} initial={question} taxonomy={taxonomy} status={question.status} />
 

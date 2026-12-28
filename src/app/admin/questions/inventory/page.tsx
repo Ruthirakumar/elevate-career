@@ -56,7 +56,8 @@ export default async function InventoryPage() {
             <h2 id={`inv-${subjectId}`} className="border-b bg-slate-50/70 px-4 py-3 font-semibold">
               {s.name}
             </h2>
-            <div className="overflow-x-auto">
+            {/* relative: keeps the absolutely positioned sr-only header inside the scroll box */}
+            <div className="relative overflow-x-auto">
               <table className="w-full min-w-[40rem] text-sm">
                 <thead className="text-left text-xs text-muted-foreground">
                   <tr>

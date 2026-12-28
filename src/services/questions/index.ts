@@ -7,6 +7,7 @@ import {
   type InventoryRow,
   type QuestionDetail,
   type QuestionStatus,
+  type QuestionValidation,
   type QuestionSummary,
   type QuestionType,
   type Taxonomy,
@@ -96,7 +97,7 @@ type DetailRow = {
   difficulty: Difficulty; status: QuestionStatus; source: "manual" | "ai"; stem: string; diagram_svg: string | null;
   accepted_answers: string[]; explanation: string; marks: number; estimated_seconds: number;
   learning_objective: string | null; year_group: number | null; created_at: string; updated_at: string;
-  published_at: string | null;
+  published_at: string | null; generation_job_id: string | null; validation: QuestionValidation | null;
   subjects: { name: string; theme_key: string } | null;
   topics: { name: string } | null;
   subtopics: { name: string } | null;
@@ -115,6 +116,7 @@ export async function getQuestion(id: string): Promise<QuestionDetail | null> {
     .select(
       `id, subject_id, topic_id, subtopic_id, type, difficulty, status, source, stem, diagram_svg, accepted_answers,
        explanation, marks, estimated_seconds, learning_objective, year_group, created_at, updated_at, published_at,
+       generation_job_id, validation,
        subjects(name, theme_key), topics(name), subtopics(name),
        answer_options(body, is_correct, sort_order), question_tags(tag),
        question_reviews(id, action, from_status, to_status, note, created_at, profiles(display_name))`,
@@ -155,6 +157,8 @@ export async function getQuestion(id: string): Promise<QuestionDetail | null> {
     createdAt: data.created_at,
     updatedAt: data.updated_at,
     publishedAt: data.published_at,
+    generationJobId: data.generation_job_id,
+    validation: data.validation,
     reviews: [...data.question_reviews]
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
       .map((r) => ({
@@ -241,4 +245,101 @@ export async function findSimilarQuestions(topicId: string, stem: string, exclud
   });
   if (error) throw new Error(`Couldn't check for duplicates: ${error.message}`);
   return (data as SimilarQuestion[] | null) ?? [];
+}
+
+/* ------------------------------ review queue ------------------------------ */
+
+export type ReviewItem = QuestionSummary & {
+  subtopicName: string | null;
+  topicId: string;
+  diagramSvg: string | null;
+  options: { body: string; isCorrect: boolean }[];
+  acceptedAnswers: string[];
+  explanation: string;
+  validation: QuestionValidation | null;
+  generationJobId: string | null;
+};
+
+type ReviewRow = SummaryRow & {
+  topic_id: string; diagram_svg: string | null; accepted_answers: string[]; explanation: string;
+  validation: QuestionValidation | null; generation_job_id: string | null; subtopics: { name: string } | null;
+  answer_options: { body: string; is_correct: boolean; sort_order: number }[];
+};
+
+export const REVIEW_PAGE_SIZE = 20;
+
+/**
+ * Questions waiting for a human (spec §5B step 9): AI-validated, pending
+ * review, and AI drafts that failed a check. Flagged drafts come first.
+ */
+export async function listReviewQueue(opts: { jobId?: string; page?: number }) {
+  const supabase = await createClient();
+  const page = opts.page ?? 1;
+  const from = (page - 1) * REVIEW_PAGE_SIZE;
+  let query = supabase
+    .from("questions")
+    .select(
+      `id, stem, type, difficulty, status, source, marks, updated_at, topic_id, diagram_svg, accepted_answers, explanation,
+       validation, generation_job_id, topics(name), subjects(name, theme_key), subtopics(name),
+       answer_options(body, is_correct, sort_order)`,
+      { count: "exact" },
+    )
+    .or("status.in.(ai_validated,pending_review),and(status.eq.draft,source.eq.ai)");
+  if (opts.jobId) query = query.eq("generation_job_id", opts.jobId);
+  const { data, count, error } = await query
+    .order("status", { ascending: true }) // enum order: draft (flagged) → ai_validated → pending_review
+    .order("created_at", { ascending: true })
+    .order("id")
+    .range(from, from + REVIEW_PAGE_SIZE - 1)
+    .overrideTypes<ReviewRow[], { merge: false }>();
+  if (error) throw new Error(`Couldn't load the review queue: ${error.message}`);
+
+  const items: ReviewItem[] = (data ?? []).map((r) => ({
+    id: r.id,
+    stem: r.stem,
+    type: r.type,
+    difficulty: r.difficulty,
+    status: r.status,
+    source: r.source,
+    marks: r.marks,
+    subjectName: r.subjects?.name ?? "",
+    subjectThemeKey: r.subjects?.theme_key ?? "default",
+    topicName: r.topics?.name ?? "",
+    subtopicName: r.subtopics?.name ?? null,
+    topicId: r.topic_id,
+    updatedAt: r.updated_at,
+    diagramSvg: r.diagram_svg,
+    options: [...r.answer_options].sort((a, b) => a.sort_order - b.sort_order).map((o) => ({ body: o.body, isCorrect: o.is_correct })),
+    acceptedAnswers: r.accepted_answers,
+    explanation: r.explanation,
+    validation: r.validation,
+    generationJobId: r.generation_job_id,
+  }));
+  return { items, total: count ?? 0, page, pageSize: REVIEW_PAGE_SIZE };
+}
+
+export async function reviewQueueCount(): Promise<number> {
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("questions")
+    .select("id", { count: "exact", head: true })
+    .or("status.in.(ai_validated,pending_review),and(status.eq.draft,source.eq.ai)");
+  return count ?? 0;
+}
+
+/** Questions a generation job produced, newest first. */
+export async function listJobQuestions(jobId: string): Promise<QuestionSummary[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("questions")
+    .select("id, stem, type, difficulty, status, source, marks, updated_at, topics(name), subjects(name, theme_key)")
+    .eq("generation_job_id", jobId)
+    .order("created_at", { ascending: false })
+    .limit(500)
+    .overrideTypes<SummaryRow[], { merge: false }>();
+  if (error) throw new Error(`Couldn't load the job's questions: ${error.message}`);
+  return (data ?? []).map((r) => ({
+    id: r.id, stem: r.stem, type: r.type, difficulty: r.difficulty, status: r.status, source: r.source, marks: r.marks,
+    subjectName: r.subjects?.name ?? "", subjectThemeKey: r.subjects?.theme_key ?? "default", topicName: r.topics?.name ?? "", updatedAt: r.updated_at,
+  }));
 }

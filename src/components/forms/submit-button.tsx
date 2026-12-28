@@ -3,13 +3,20 @@
 import { useFormStatus } from "react-dom";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import type { SubmitStatus } from "./use-keep-values";
 
 export function SubmitButton({
   children,
   pendingText,
+  status: statusProp,
   ...props
-}: React.ComponentProps<typeof Button> & { pendingText?: string }) {
-  const { pending: formPending, data } = useFormStatus();
+}: React.ComponentProps<typeof Button> & {
+  pendingText?: string;
+  /** From useKeepValues, for forms submitted without `action`, which useFormStatus can't see. */
+  status?: SubmitStatus;
+}) {
+  const formStatus = useFormStatus();
+  const { pending: formPending, data } = statusProp ?? formStatus;
   // With several named submit buttons, only the one that was clicked shows its pending label.
   const mine =
     typeof props.name === "string" && props.value !== undefined ? data?.get(props.name) === String(props.value) : true;

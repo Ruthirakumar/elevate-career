@@ -210,6 +210,23 @@ sequenceDiagram
 6. **Metering** — every call writes `ai_usage_logs` (model, input/output/cache tokens, cost) feeding the admin AI-usage dashboard.
 7. **Never at runtime for students** — practice, marking, results and stored explanations are database reads.
 
+**As built in Phase 7** (differences from the plan above):
+
+- Tables are `ai_settings`, `generation_jobs` and `ai_usage_logs` (migration 0005), not `app_settings`.
+- A job runs **one batch per server call** (10 questions, or 1 lesson), driven by the job page while it
+  is open, so no request comes near Vercel's time limit. A database lease stops two tabs running the
+  same batch; closing the page pauses the job and reopening it continues.
+- The budget is checked **before every batch**, not just when the job starts, against the actual spend
+  so far this month.
+- Questions that pass every check are saved as `ai_validated`; questions with a flag (independent
+  check disagrees or finds it ambiguous, a near-duplicate, a failed deterministic check) are saved as
+  `draft` with the reasons in `questions.validation`. Both go to **Admin → Questions → Review queue**.
+  Nothing is approved or published without an admin.
+- The provider interface is `src/services/ai/provider.ts` (`AiProvider.structured()`); `anthropicProvider`
+  is the real one and `fakeProvider` exists only for automated tests (see `docs/ENVIRONMENT.md`).
+- Message Batches and prompt caching are not used yet: at about 10 questions per request the fixed
+  prompt is below the caching minimum, and admins want to see results while they wait.
+
 **Model choice** — the default model is stored in `app_settings` and selectable per job, so the admin can trade quality against cost (e.g. a high-capability model for generation, a cheaper one for the independent-solve check) without code changes.
 
 ---
@@ -249,7 +266,7 @@ sequenceDiagram
 | 4 | Student & parent dashboards | UI with clearly-labelled sample data | matches design references |
 | 5 | Subjects, topics, lessons | taxonomy tables + admin CRUD + student browsing | admin edits appear live |
 | 6 | Database & question bank | full schema, RLS, seed, bank browse/filter/search/archive | RLS tests pass for every role |
-| 7 | Claude generation & validation | generator UI, job pipeline, validators, review queue, inventory | 100-question job end-to-end, all metered |
+| 7 | Claude generation & validation | lesson generator (drafts, admin publishes), question generator UI, job pipeline, validators, review queue, inventory | 100-question job end-to-end, all metered |
 | 8 | Practice engine & marking | selection engine, quiz UI, feedback, retry-incorrect, stats roll-up | no Claude call on any student path |
 | 9 | Mock exams | builder, timed exam room, mark-for-review, results analysis | auto-marked results match expected |
 | 10 | Study planner & analytics | plans, tasks, rule-based recommendations, PDF reports | weak-topic rule creates tasks |

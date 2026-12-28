@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BarChart3, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
+import { BarChart3, ChevronLeft, ChevronRight, ClipboardCheck, Plus, Search, Sparkles } from "lucide-react";
 import { cn } from "cn";
 import { PageHeader } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requireRole } from "@/lib/auth/session";
 import { questionFiltersSchema, type QuestionFilters } from "@/lib/validations/question";
-import { countByStatus, getTaxonomy, listQuestions } from "@/services/questions";
+import { countByStatus, getTaxonomy, listQuestions, reviewQueueCount } from "@/services/questions";
 import {
   DIFFICULTIES,
   DIFFICULTY_LABEL,
@@ -37,10 +37,11 @@ export default async function QuestionBankPage({ searchParams }: PageProps<"/adm
     Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v || undefined])),
   );
 
-  const [{ items, total, page, pageSize }, counts, taxonomy] = await Promise.all([
+  const [{ items, total, page, pageSize }, counts, taxonomy, toReview] = await Promise.all([
     listQuestions(filters),
     countByStatus(filters),
     getTaxonomy(),
+    reviewQueueCount(),
   ]);
   const allCount = Object.values(counts).reduce((a, b) => a + b, 0);
   const pages = Math.max(1, Math.ceil(total / pageSize));
@@ -52,6 +53,19 @@ export default async function QuestionBankPage({ searchParams }: PageProps<"/adm
         description="Every question students practise comes from here. Questions are reviewed once and reused by every student."
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link href="/admin/questions/review">
+                <ClipboardCheck aria-hidden /> Review queue
+                {toReview > 0 && (
+                  <span className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground tabular-nums">{toReview}</span>
+                )}
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/admin/questions/generate">
+                <Sparkles aria-hidden /> Generate with Claude
+              </Link>
+            </Button>
             <Button asChild variant="outline">
               <Link href="/admin/questions/inventory">
                 <BarChart3 aria-hidden /> Coverage

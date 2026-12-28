@@ -10,6 +10,11 @@ Each has a read-only check script in [`supabase/checks/`](../supabase/checks).
 | 0002 | `0002_role_assignment_on_update.sql` | assigns student/admin roles when the server sets `app_metadata` (fixes child accounts) | Phase 3 |
 | 0003 | `0003_curriculum.sql` | subjects, topics, subtopics, lessons (+ seed of the four subjects and 34 spec topics) | Phase 5 |
 | 0004 | `0004_question_bank.sql` | questions, answer options, tags, review history, lifecycle rules, coverage view (+ `pg_trgm`) | Phase 6 |
+| 0005 | `0005_ai_generation.sql` | AI settings (budget, model, prices), generation jobs, AI usage log | Phase 7 |
+| 0006 | `0006_practice.sql` | practice sessions, student answers, per-topic stats, marking and question-selection functions | Phase 8 |
+| 0007 | `0007_mock_exams.sql` | mock exams, their questions, sittings and answers; marking and results functions | Phase 9 |
+| 0008 | `0008_planner_analytics.sql` | study planner tasks, admin learning rules, progress analytics function | Phase 10 |
+| 0009 | `0009_rate_limits.sql` | hashed rate-limit counters for log-in, sign-up and child creation (server-only) | Phase 12 |
 
 ## How to apply a migration
 
@@ -82,6 +87,93 @@ project (see the Phase 3 commit).
 - Questions are never hard-deleted after they leave draft (and a topic with questions can't be
   deleted): archive them instead.
 - Diagrams are SVG text, shown only through an `<img>` tag, where browsers never run scripts.
+
+## AI generation (0005)
+
+- **`ai_settings`** is a single row: generation on/off, monthly budget (USD), most items per job,
+  the independent answer check, the model ID and its prices per million tokens. Admins edit it on
+  **Admin → AI**. Check the prices against Anthropic's pricing page when they change; every cost
+  shown in the app is computed from them.
+- **`generation_jobs`** records every request to generate questions or lessons: who asked, what for,
+  progress counters, tokens and cost. Jobs run one batch (10 questions or 1 lesson) per server call
+  while the job page is open; `claim_generation_job()` takes a short lease so two tabs can't run the
+  same batch. Jobs are never deleted.
+- **`ai_usage_logs`** has one row per Claude call (including failures): purpose, model, tokens,
+  cost, stop reason. Only the server writes it (service role); admins can read it.
+- Generated questions are saved as `ai_validated` (every check passed) or `draft` (flagged), never
+  approved or published. `questions.validation` keeps what the checks found. An admin must review
+  and publish each one.
+- The server refuses to start a batch when generation is off or the batch could take this month's
+  spend over the budget (`ai_spend_this_month()`, callable by the service role only).
+
+Check it with `supabase/checks/0005_verify.sql` (every row should be `ok = true`).
+
+## Practice (0006)
+
+- **`quiz_attempts`** is one practice session: the student, topic, optional difficulty and
+  subtopic, optional time limit, the chosen question ids in order, and running totals.
+  **`student_answers`** has one row per answered question, with the mark. Questions are shared,
+  never copied (spec §5C).
+- **`student_topic_stats`** keeps answered/correct totals per student and topic for dashboards and
+  recommendations.
+- **Students still can't read `questions` or `answer_options`.** They get questions only through
+  `get_attempt()`, which sends no correct answer or explanation until the question is answered (or
+  the session is finished). Multiple-choice options are shuffled per session.
+- **Marking is done by the database** in `submit_answer()`: option questions by the chosen option,
+  numerical answers as numbers (`1,200` = `1200`), text and sequences ignoring case, spacing and a
+  final full stop. An answer can't be changed once marked.
+- **Question selection** (`start_practice()`): published questions in the topic (and subtopic,
+  difficulty), for the student's year or younger, least recently seen first, then random.
+- Timed sessions refuse answers 15 seconds after the time limit and close themselves.
+- `start_retry()` starts a new session with the questions a student got wrong or skipped.
+- Students, their parents and admins can read attempts, answers and stats; nobody writes them
+  except through these functions. A student may start at most 60 sessions an hour.
+
+Check it with `supabase/checks/0006_verify.sql`.
+
+## Mock exams (0007)
+
+- **`mock_exams`** (title, instructions, time limit, optional year group, `draft → published →
+  archived`) and **`mock_exam_questions`** (ordered). Only approved or published questions can be
+  added, and only while the mock is a draft; a mock needs at least one question to be published.
+  The same question can be in many mocks. A mock that has been sat can't be deleted, only archived.
+- **`mock_attempts`** is one sitting: a snapshot of the paper, a deadline, and the result.
+  **`mock_answers`** holds the student's current answer and "mark for review" flag per question,
+  changeable until the paper is handed in. One open sitting per student per mock.
+- **`save_mock_answer()`** saves; **`submit_mock()`** hands in and marks (same rules as practice);
+  a sitting whose time is up is marked automatically the next time anything touches it.
+  **`get_mock_attempt()`** sends no correct answers until the paper is marked, then adds results by
+  subject and by topic (weakest first). Mock answers also count in `student_topic_stats`.
+- Students see published mocks for their year or younger (`available_mocks()`) but never the
+  question list; parents see mocks and results their child has sat; admins manage everything.
+  Students may start at most 20 sittings a day.
+
+Check it with `supabase/checks/0007_verify.sql`.
+
+## Planner and analytics (0008)
+
+- **`learning_settings`**: one row of admin-editable rules (Admin → Settings). A topic is *weak* below `weak_threshold`% after `weak_min_answers` answers, and *mastered* at `mastery_threshold`%+ after `mastery_min_answers` answers. `daily_target` is activities per day.
+- **`study_tasks`**: a parent's plan for a child. Each task has an activity (`practice` a topic, read a `lesson`, sit a `mock`, or free-form `revision`), a due date, optional notes and, for practice, a target number of questions.
+  - Parents add, edit and delete tasks only for their own children (RLS with `is_parent_of`). Students can only tick tasks off, through `set_study_task_done(task, done)`.
+  - A trigger fills the subject from the topic or lesson, only accepts published lessons and mocks, keeps due dates within the next four months, and limits a child to 100 new tasks an hour.
+  - Progress is computed, not stored. Practice tasks count questions answered in the topic since the task was set. Mock tasks complete when the paper is handed in. Lessons and revision complete when ticked off.
+- **`student_overview(student)`**: everything the dashboards and reports show, as JSON. That covers totals, accuracy trend, this week's activity by day, streak, per-subject mastery, weak topics, recommendations, recent practice and mocks, and tasks. It uses UK dates, with weeks starting on Monday. Only the student, their parent or an admin may call it.
+- **Recommendations are rule-based.** They list weak topics first, then topics not practised for two weeks, then the next unstarted topic in each subject. Only topics with published questions for the child's year are suggested. No AI is called.
+- **`student_tasks(student, from, to)`**: the planner's week view (up to two months at a time).
+- Parents can now see **published** mock titles, so they can plan them. The question lists stay admin-only.
+
+Check it with `supabase/checks/0008_verify.sql`.
+
+## Rate limits (0009)
+
+- **`rate_limits`** holds counters keyed by an HMAC-SHA-256 hash, so no email, username or IP address is stored. Browsers have no access to it. Only the server (service role) calls `rate_limit()` and `rate_limit_reset()`.
+- Limits (in `src/lib/rate-limit.ts`):
+  - failed log-ins: 10 per account and 50 per visitor IP in 15 minutes
+  - parent sign-ups: 5 per IP an hour
+  - child accounts: 20 per parent a day
+- If the migration isn't applied, the app allows attempts and logs a warning, so sign-in keeps working.
+
+Check it with `supabase/checks/0009_verify.sql`.
 
 ## Making yourself an admin
 

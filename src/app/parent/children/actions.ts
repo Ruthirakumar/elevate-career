@@ -12,6 +12,7 @@ import {
   type FormState,
 } from "@/lib/validations/auth";
 import { z } from "zod";
+import { checkLimits, LIMITS, limitKey } from "@/lib/rate-limit";
 
 /** True only if `childId` is linked to `parentId`. Checked server-side before any change. */
 async function ownsChild(parentId: string, childId: string) {
@@ -31,6 +32,10 @@ export async function createChild(_prev: FormState, formData: FormData): Promise
   const parsed = createChildSchema.safeParse(raw);
   if (!parsed.success) return { fieldErrors: fieldErrorsOf(parsed.error), values };
   const child = parsed.data;
+
+  if (!(await checkLimits([{ key: limitKey("child:create", parent.id), ...LIMITS.childCreate }], true))) {
+    return { message: "You've added a lot of accounts today. Please try again tomorrow.", values };
+  }
 
   const admin = createAdminClient();
   const { count } = await admin

@@ -7,6 +7,7 @@ export const instant = false;
 const NAV = [
   { label: "Overview", href: "/parent" },
   { label: "Children", href: "/parent/children" },
+  { label: "Account", href: "/parent/account" },
 ];
 
 export default async function ParentLayout({ children }: { children: React.ReactNode }) {
