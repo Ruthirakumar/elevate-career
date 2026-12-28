@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FormMessage } from "@/components/forms/form-field";
 import { SubmitButton } from "@/components/forms/submit-button";
+import { useKeepValues } from "@/components/forms/use-keep-values";
 import type { FormState } from "@/lib/validations/auth";
 import { saveAiSettings } from "./actions";
 
@@ -44,15 +45,16 @@ function Toggle({ id, label, hint, defaultChecked }: { id: string; label: string
 }
 
 export function AiSettingsForm({ settings }: { settings: SettingsView }) {
-  const [state, action] = useActionState<FormState, FormData>(async (prev, fd) => {
+  const [state, action, isPending] = useActionState<FormState, FormData>(async (prev, fd) => {
     const r = await saveAiSettings(prev, fd);
     if (r.ok && r.message) toast.success(r.message);
     return r;
   }, {});
+  const keep = useKeepValues(action, isPending);
   const e = state.ok ? undefined : state.fieldErrors;
 
   return (
-    <form action={action} noValidate className="space-y-5">
+    <form onSubmit={keep.onSubmit} noValidate className="space-y-5">
       {state.message && !state.ok && <FormMessage>{state.message}</FormMessage>}
       <div className="grid gap-3 sm:grid-cols-2">
         <Toggle id="generationEnabled" label="AI generation on" hint="Off stops new jobs and pauses running ones." defaultChecked={settings.generationEnabled} />
@@ -83,7 +85,7 @@ export function AiSettingsForm({ settings }: { settings: SettingsView }) {
           <Field id="cacheWriteUsdPerMtok" label="Cache write $/M" type="number" min={0} step="0.0001" inputMode="decimal" defaultValue={settings.prices.cacheWrite} error={e?.cacheWriteUsdPerMtok} />
         </div>
       </fieldset>
-      <SubmitButton pendingText="Saving…" className="w-full sm:w-auto">Save settings</SubmitButton>
+      <SubmitButton status={keep.status} pendingText="Saving…" className="w-full sm:w-auto">Save settings</SubmitButton>
     </form>
   );
 }

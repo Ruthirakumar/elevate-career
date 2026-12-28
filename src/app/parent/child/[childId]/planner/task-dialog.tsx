@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { toast } from "sonner";
 import { FormField, FormMessage } from "@/components/forms/form-field";
 import { SubmitButton } from "@/components/forms/submit-button";
+import { useKeepValues } from "@/components/forms/use-keep-values";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -100,7 +101,7 @@ function TaskForm({
   const [subjectId, setSubjectId] = useState<string>(
     topicSubject(task?.topicId ?? defaultTopicId) ?? options.subjects[0]?.id ?? "",
   );
-  const [state, action] = useActionState<FormState, FormData>(async (prev, fd) => {
+  const [state, action, isPending] = useActionState<FormState, FormData>(async (prev, fd) => {
     const r = await saveTaskAction(prev, fd);
     if (r.ok) {
       toast.success(r.message ?? "Saved.");
@@ -108,13 +109,14 @@ function TaskForm({
     }
     return r;
   }, {});
+  const keep = useKeepValues(action, isPending);
   const e = state.ok ? undefined : state.fieldErrors;
   const subject = options.subjects.find((s) => s.id === subjectId);
   const topicIds = new Set(subject?.topics.map((t) => t.id));
   const lessons = options.lessons.filter((l) => topicIds.has(l.topicId));
 
   return (
-    <form action={action} noValidate className="space-y-4">
+    <form onSubmit={keep.onSubmit} noValidate className="space-y-4">
       <input type="hidden" name="studentId" value={childId} />
       {task && <input type="hidden" name="id" value={task.id} />}
       {state.message && !state.ok && <FormMessage>{state.message}</FormMessage>}
@@ -237,7 +239,7 @@ function TaskForm({
         <ErrorText id="notes-error" msg={e?.notes} />
       </div>
 
-      <SubmitButton pendingText="Saving…" className="w-full sm:w-auto">{task ? "Save task" : "Add task"}</SubmitButton>
+      <SubmitButton status={keep.status} pendingText="Saving…" className="w-full sm:w-auto">{task ? "Save task" : "Add task"}</SubmitButton>
     </form>
   );
 }

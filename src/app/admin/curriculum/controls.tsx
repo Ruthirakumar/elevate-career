@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { FormField, FormMessage } from "@/components/forms/form-field";
 import { SubmitButton } from "@/components/forms/submit-button";
+import { useKeepValues } from "@/components/forms/use-keep-values";
 import type { FormState } from "@/lib/validations/auth";
 import type { Subject, Subtopic, Topic } from "@/services/curriculum";
 import {
@@ -62,7 +63,8 @@ function ActiveCheckbox({ defaultChecked, label }: { defaultChecked: boolean; la
 
 export function SubjectDialog({ subject }: { subject?: Subject }) {
   const [open, setOpen] = useState(false);
-  const [state, action] = useDialogAction(saveSubject, () => setOpen(false));
+  const [state, action, isPending] = useDialogAction(saveSubject, () => setOpen(false));
+  const keep = useKeepValues(action, isPending);
   const errors = state.ok ? undefined : state.fieldErrors;
 
   return (
@@ -83,7 +85,7 @@ export function SubjectDialog({ subject }: { subject?: Subject }) {
           <DialogTitle>{subject ? `Edit ${subject.name}` : "Add a subject"}</DialogTitle>
           <DialogDescription>Subjects group topics. Hidden subjects aren&apos;t shown to students.</DialogDescription>
         </DialogHeader>
-        <form action={action} className="space-y-4" noValidate>
+        <form onSubmit={keep.onSubmit} className="space-y-4" noValidate>
           <input type="hidden" name="id" value={subject?.id ?? ""} />
           {state.message && !state.ok && <FormMessage>{state.message}</FormMessage>}
           <FormField id="name" label="Name" defaultValue={subject?.name} error={errors?.name} autoComplete="off" />
@@ -103,7 +105,7 @@ export function SubjectDialog({ subject }: { subject?: Subject }) {
           </div>
           <ActiveCheckbox defaultChecked={subject?.isActive ?? true} label="Visible to students" />
           <DialogFooter>
-            <SubmitButton pendingText="Saving…">{subject ? "Save changes" : "Add subject"}</SubmitButton>
+            <SubmitButton status={keep.status} pendingText="Saving…">{subject ? "Save changes" : "Add subject"}</SubmitButton>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -113,7 +115,8 @@ export function SubjectDialog({ subject }: { subject?: Subject }) {
 
 export function TopicDialog({ subjectId, topic }: { subjectId: string; topic?: Topic }) {
   const [open, setOpen] = useState(false);
-  const [state, action] = useDialogAction(saveTopic, () => setOpen(false));
+  const [state, action, isPending] = useDialogAction(saveTopic, () => setOpen(false));
+  const keep = useKeepValues(action, isPending);
   const errors = state.ok ? undefined : state.fieldErrors;
 
   return (
@@ -134,7 +137,7 @@ export function TopicDialog({ subjectId, topic }: { subjectId: string; topic?: T
           <DialogTitle>{topic ? `Edit ${topic.name}` : "Add a topic"}</DialogTitle>
           <DialogDescription>Topics hold subtopics, lessons and (soon) questions.</DialogDescription>
         </DialogHeader>
-        <form action={action} className="space-y-4" noValidate>
+        <form onSubmit={keep.onSubmit} className="space-y-4" noValidate>
           <input type="hidden" name="id" value={topic?.id ?? ""} />
           <input type="hidden" name="subjectId" value={subjectId} />
           {state.message && !state.ok && <FormMessage>{state.message}</FormMessage>}
@@ -145,7 +148,7 @@ export function TopicDialog({ subjectId, topic }: { subjectId: string; topic?: T
           </div>
           <ActiveCheckbox defaultChecked={topic?.isActive ?? true} label="Visible to students" />
           <DialogFooter>
-            <SubmitButton pendingText="Saving…">{topic ? "Save changes" : "Add topic"}</SubmitButton>
+            <SubmitButton status={keep.status} pendingText="Saving…">{topic ? "Save changes" : "Add topic"}</SubmitButton>
           </DialogFooter>
         </form>
       </DialogContent>

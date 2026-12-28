@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { toast } from "sonner";
 import { FormField, FormMessage } from "@/components/forms/form-field";
 import { SubmitButton } from "@/components/forms/submit-button";
+import { useKeepValues } from "@/components/forms/use-keep-values";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { FormState } from "@/lib/validations/auth";
@@ -20,14 +21,15 @@ export function MockForm({
 }: {
   mock?: { id: string; title: string; instructions: string; timeLimitMinutes: number; yearGroup: number | null };
 }) {
-  const [state, action] = useActionState<FormState, FormData>(async (prev, fd) => {
+  const [state, action, isPending] = useActionState<FormState, FormData>(async (prev, fd) => {
     const r = await (mock ? updateMock : createMock)(prev, fd);
     if (r.ok && r.message) toast.success(r.message);
     return r;
   }, {});
+  const keep = useKeepValues(action, isPending);
   const e = state.ok ? undefined : state.fieldErrors;
   return (
-    <form action={action} noValidate className="space-y-4">
+    <form onSubmit={keep.onSubmit} noValidate className="space-y-4">
       {mock && <input type="hidden" name="id" value={mock.id} />}
       {state.message && !state.ok && <FormMessage>{state.message}</FormMessage>}
       <FormField id="title" label="Title" defaultValue={mock?.title ?? ""} placeholder="e.g. 11+ Mixed Mock 1" error={e?.title} maxLength={120} />
@@ -46,7 +48,7 @@ export function MockForm({
         <Textarea id="instructions" name="instructions" rows={4} maxLength={4000} defaultValue={mock?.instructions ?? DEFAULT_INSTRUCTIONS} aria-invalid={!!e?.instructions} />
         {e?.instructions && <p className="text-xs font-medium text-destructive">{e.instructions[0]}</p>}
       </div>
-      <SubmitButton pendingText="Saving…" className="w-full sm:w-auto">{mock ? "Save details" : "Create mock"}</SubmitButton>
+      <SubmitButton status={keep.status} pendingText="Saving…" className="w-full sm:w-auto">{mock ? "Save details" : "Create mock"}</SubmitButton>
     </form>
   );
 }

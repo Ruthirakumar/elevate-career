@@ -5,6 +5,7 @@ import { Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FormMessage } from "@/components/forms/form-field";
 import { SubmitButton } from "@/components/forms/submit-button";
+import { useKeepValues } from "@/components/forms/use-keep-values";
 import type { FormState } from "@/lib/validations/auth";
 import { DIFFICULTIES, DIFFICULTY_LABEL, type Difficulty } from "@/services/questions/types";
 import { PRACTICE_COUNTS, TIME_LIMITS } from "@/services/quizzes/types";
@@ -41,13 +42,16 @@ export function SetupForm({
   total: number;
   byDifficulty: Partial<Record<Difficulty, number>>;
 }) {
-  const [state, action] = useActionState<FormState, FormData>(startPracticeAction, {});
+  const [state, action, isPending] = useActionState<FormState, FormData>(startPracticeAction, {});
+  const keep = useKeepValues(action, isPending);
   const [difficulty, setDifficulty] = useState<"" | Difficulty>("");
-  const [count, setCount] = useState(String(Math.min(10, total)));
+  // Must be one of PRACTICE_COUNTS, or no choice is ticked and the form sends no count:
+  // 10 when the topic can fill it, otherwise the smallest option.
+  const [count, setCount] = useState(String(total >= 10 ? 10 : PRACTICE_COUNTS[0]));
   const available = difficulty ? (byDifficulty[difficulty] ?? 0) : total;
 
   return (
-    <form action={action} className="space-y-6">
+    <form onSubmit={keep.onSubmit} className="space-y-6">
       <input type="hidden" name="topicId" value={topicId} />
       {state.message && <FormMessage>{state.message}</FormMessage>}
 
@@ -97,7 +101,7 @@ export function SetupForm({
         </div>
       </div>
 
-      <SubmitButton size="lg" className="h-12 w-full text-base sm:w-auto sm:px-8" pendingText="Getting your questions…">
+      <SubmitButton status={keep.status} size="lg" className="h-12 w-full text-base sm:w-auto sm:px-8" pendingText="Getting your questions…">
         <Play aria-hidden /> Start practice
       </SubmitButton>
     </form>

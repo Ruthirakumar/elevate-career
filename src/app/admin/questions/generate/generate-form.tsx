@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { FormMessage } from "@/components/forms/form-field";
 import { SubmitButton } from "@/components/forms/submit-button";
+import { useKeepValues } from "@/components/forms/use-keep-values";
 import type { FormState } from "@/lib/validations/auth";
 import { estimateCost, formatUsd } from "@/services/ai/job-types";
 import { DIFFICULTIES, DIFFICULTY_LABEL, QUESTION_TYPES, TYPE_LABEL, type Taxonomy } from "@/services/questions/types";
@@ -38,7 +39,8 @@ export function GenerateForm({ taxonomy, settings, initialTopicId }: { taxonomy:
   const [subjectId, setSubjectId] = useState(subjectOf(initialTopicId) ?? taxonomy[0]?.id ?? "");
   const [topicId, setTopicId] = useState(initialTopicId ?? "");
   const [count, setCount] = useState("10");
-  const [state, action] = useActionState<FormState, FormData>(createQuestionJob, {});
+  const [state, action, isPending] = useActionState<FormState, FormData>(createQuestionJob, {});
+  const keep = useKeepValues(action, isPending);
   const errors = state.ok ? undefined : state.fieldErrors;
 
   const topics = taxonomy.find((s) => s.id === subjectId)?.topics ?? [];
@@ -49,7 +51,7 @@ export function GenerateForm({ taxonomy, settings, initialTopicId }: { taxonomy:
   const overBudget = estimate > left;
 
   return (
-    <form action={action} noValidate className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <form onSubmit={keep.onSubmit} noValidate className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="space-y-6">
         {state.message && !state.ok && <FormMessage>{state.message}</FormMessage>}
 
@@ -169,7 +171,7 @@ export function GenerateForm({ taxonomy, settings, initialTopicId }: { taxonomy:
           <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
           Every question is checked automatically, then waits in the review queue. Nothing is shown to students until you approve and publish it.
         </p>
-        <SubmitButton className="w-full" size="lg" pendingText="Starting…" disabled={!settings.generationEnabled}>
+        <SubmitButton status={keep.status} className="w-full" size="lg" pendingText="Starting…" disabled={!settings.generationEnabled}>
           <Sparkles aria-hidden /> Start generating
         </SubmitButton>
         {!settings.generationEnabled && <p className="text-xs text-destructive">AI generation is switched off in AI settings.</p>}

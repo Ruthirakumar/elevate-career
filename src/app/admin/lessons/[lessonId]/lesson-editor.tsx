@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormMessage } from "@/components/forms/form-field";
 import { SubmitButton } from "@/components/forms/submit-button";
+import { useKeepValues } from "@/components/forms/use-keep-values";
 import { Markdown } from "@/components/learning/markdown";
 import type { FormState } from "@/lib/validations/auth";
 import type { Lesson, Subtopic } from "@/services/curriculum";
@@ -33,17 +34,18 @@ const STARTER = `## What you'll learn
 
 export function LessonEditor({ lesson, subtopics }: { lesson: Lesson; subtopics: Subtopic[] }) {
   const [body, setBody] = useState(lesson.bodyMd || STARTER);
-  const [state, action] = useActionState<FormState, FormData>(async (prev, formData) => {
+  const [state, action, isPending] = useActionState<FormState, FormData>(async (prev, formData) => {
     const result = await saveLesson(prev, formData);
     if (result.ok && result.message) toast.success(result.message);
     return result;
   }, {});
+  const keep = useKeepValues(action, isPending);
   const errors = state.ok ? undefined : state.fieldErrors;
   const published = lesson.status === "published";
 
   return (
     <div className="space-y-6">
-      <form action={action} className="space-y-6" noValidate>
+      <form onSubmit={keep.onSubmit} className="space-y-6" noValidate>
         <input type="hidden" name="id" value={lesson.id} />
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -52,15 +54,15 @@ export function LessonEditor({ lesson, subtopics }: { lesson: Lesson; subtopics:
             <Badge variant={published ? "success" : "outline"}>{published ? "Published" : "Draft"}</Badge>
           </h1>
           <div className="flex flex-wrap gap-2">
-            <SubmitButton name="intent" value="save" variant="outline" pendingText="Saving…">
+            <SubmitButton status={keep.status} name="intent" value="save" variant="outline" pendingText="Saving…">
               Save
             </SubmitButton>
             {published ? (
-              <SubmitButton name="intent" value="unpublish" variant="outline" pendingText="Saving…">
+              <SubmitButton status={keep.status} name="intent" value="unpublish" variant="outline" pendingText="Saving…">
                 Move to draft
               </SubmitButton>
             ) : (
-              <SubmitButton name="intent" value="publish" pendingText="Publishing…">
+              <SubmitButton status={keep.status} name="intent" value="publish" pendingText="Publishing…">
                 Publish
               </SubmitButton>
             )}

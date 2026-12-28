@@ -4,20 +4,22 @@ import { useActionState } from "react";
 import { toast } from "sonner";
 import { FormField, FormMessage } from "@/components/forms/form-field";
 import { SubmitButton } from "@/components/forms/submit-button";
+import { useKeepValues } from "@/components/forms/use-keep-values";
 import type { FormState } from "@/lib/validations/auth";
 import type { LearningSettings } from "@/types/dashboard";
 import { saveLearningSettings } from "./actions";
 
 export function LearningForm({ settings }: { settings: LearningSettings }) {
-  const [state, action] = useActionState<FormState, FormData>(async (prev, fd) => {
+  const [state, action, isPending] = useActionState<FormState, FormData>(async (prev, fd) => {
     const r = await saveLearningSettings(prev, fd);
     if (r.ok && r.message) toast.success(r.message);
     return r;
   }, {});
+  const keep = useKeepValues(action, isPending);
   const e = state.ok ? undefined : state.fieldErrors;
   const n = { type: "number", inputMode: "numeric" as const };
   return (
-    <form action={action} noValidate className="space-y-5">
+    <form onSubmit={keep.onSubmit} noValidate className="space-y-5">
       {state.message && !state.ok && <FormMessage>{state.message}</FormMessage>}
       <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-2 text-sm font-semibold">Weak topics (recommend more practice)</legend>
@@ -42,7 +44,7 @@ export function LearningForm({ settings }: { settings: LearningSettings }) {
           hint="Finished practice sessions, mock exams and ticked-off tasks."
         />
       </fieldset>
-      <SubmitButton pendingText="Saving…" className="w-full sm:w-auto">Save learning rules</SubmitButton>
+      <SubmitButton status={keep.status} pendingText="Saving…" className="w-full sm:w-auto">Save learning rules</SubmitButton>
     </form>
   );
 }
